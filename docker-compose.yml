@@ -1,0 +1,75 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: calsnap
+      POSTGRES_PASSWORD: calsnap
+      POSTGRES_DB: calsnap
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U calsnap"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redisdata:/data
+
+  bot:
+    build:
+      context: ./backend
+      target: backend
+    command: python -m calsnap.bot_main
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://calsnap:calsnap@db:5432/calsnap
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  worker:
+    build:
+      context: ./backend
+      target: backend
+    command: python -m calsnap.worker_main
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://calsnap:calsnap@db:5432/calsnap
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  api:
+    build:
+      context: ./backend
+      target: backend
+    command: uvicorn calsnap.api.bff:app --host 0.0.0.0 --port 8080
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://calsnap:calsnap@db:5432/calsnap
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./miniapp/dist:/usr/share/nginx/html:ro
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  redisdata:

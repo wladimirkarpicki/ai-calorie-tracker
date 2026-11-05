@@ -1,0 +1,190 @@
+/* Токены CalSnap Mini App. Источник: кит ~/.dsh/tokens (primitive + semantic).
+   Один слой переменных, импортируется один раз (main.tsx).
+   Тёмная тема переопределяет только semantic-слой, примитивы постоянны. */
+
+:root {
+  /* primitive: gray */
+  --kit-gray-50: #f9fafb;
+  --kit-gray-100: #f3f4f6;
+  --kit-gray-200: #e5e7eb;
+  --kit-gray-300: #d1d5db;
+  --kit-gray-400: #9ca3af;
+  --kit-gray-500: #6b7280;
+  --kit-gray-600: #4b5563;
+  --kit-gray-700: #374151;
+  --kit-gray-800: #1f2937;
+  --kit-gray-900: #111827;
+  --kit-gray-950: #030712;
+
+  /* primitive: blue */
+  --kit-blue-50: #eff6ff;
+  --kit-blue-100: #dbeafe;
+  --kit-blue-200: #bfdbfe;
+  --kit-blue-300: #93c5fd;
+  --kit-blue-500: #3b82f6;
+  --kit-blue-600: #2563eb;
+  --kit-blue-700: #1d4ed8;
+  --kit-blue-800: #1e40af;
+
+  /* primitive: green */
+  --kit-green-50: #f0fdf4;
+  --kit-green-200: #bbf7d0;
+  --kit-green-600: #16a34a;
+  --kit-green-800: #166534;
+
+  /* primitive: red */
+  --kit-red-50: #fef2f2;
+  --kit-red-200: #fecaca;
+  --kit-red-600: #dc2626;
+  --kit-red-800: #991b1b;
+
+  /* primitive: amber */
+  --kit-amber-50: #fffbeb;
+  --kit-amber-200: #fde68a;
+  --kit-amber-600: #d97706;
+  --kit-amber-800: #924e09;
+
+  /* semantic: action */
+  --action-primary: var(--kit-blue-600);
+  --action-primary-hover: var(--kit-blue-700);
+  --action-primary-active: var(--kit-blue-800);
+  --action-secondary: var(--kit-gray-100);
+  --action-secondary-hover: var(--kit-gray-200);
+  --action-destructive: var(--kit-red-600);
+  --action-destructive-hover: var(--kit-red-800);
+
+  /* semantic: text */
+  --text-primary: var(--kit-gray-900);
+  --text-secondary: var(--kit-gray-600);
+  --text-tertiary: var(--kit-gray-400);
+  --text-disabled: var(--kit-gray-300);
+  --text-on-action: #ffffff;
+
+  /* semantic: surface + border */
+  --surface-page: #ffffff;
+  --surface-card: #ffffff;
+  --surface-sunken: var(--kit-gray-50);
+  --border-default: var(--kit-gray-200);
+  --border-strong: var(--kit-gray-500);
+  --border-focus: var(--kit-blue-500);
+
+  /* semantic: interactive */
+  --interactive-hover-overlay: rgba(0, 0, 0, 0.04);
+  --interactive-active-overlay: rgba(0, 0, 0, 0.08);
+  --interactive-selected-bg: var(--kit-blue-50);
+  --interactive-selected-border: var(--kit-blue-200);
+
+  /* semantic: feedback */
+  --success-bg: var(--kit-green-50);
+  --success-text: var(--kit-green-800);
+  --error-bg: var(--kit-red-50);
+  --error-text: var(--kit-red-800);
+  --warning-bg: var(--kit-amber-50);
+  --warning-text: var(--kit-amber-800);
+
+  /* semantic: data-viz (kit data-viz.json) */
+  --viz-protein: var(--kit-blue-600);
+  --viz-fat: var(--kit-amber-600);
+  --viz-carbs: var(--kit-green-600);
+  --viz-alcohol: var(--kit-gray-400);
+  --viz-track: var(--kit-gray-200);
+
+  /* spacing (kit spacing.json: 4px base) */
+  --space-2xs: 4px;
+  --space-xs: 6px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 20px;
+  --space-2xl: 24px;
+  --space-3xl: 32px;
+  --space-4xl: 48px;
+
+  /* radius (kit borders.json: card 8px, badge pill) */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-badge: 9999px;
+
+  /* typography (kit typography.json: 15px body, display 24) */
+  --text-body-size: 15px;
+  --text-sm: 13px;
+  --text-xs: 12px;
+  --text-lg: 17px;
+  --display-sm: 24px;
+  --display-md: 32px;
+  --display-lg: 40px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 700;
+
+  /* motion (kit motion.json: 100/200/300, ease-out) */
+  --duration-fast: 100ms;
+  --duration-base: 200ms;
+  --duration-moderate: 300ms;
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  /* проект: почти-мгновенное значение для reduced-motion */
+  --duration-reduced: 0.01ms;
+
+  /* типографика: системный стек (kit typography.json) */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+
+  /* размеры контролов (kit sizing.json) */
+  --control-sm: 32px;
+  --control-md: 40px;
+  --control-lg: 48px;
+
+  /* размеры иконок (kit sizing.json) */
+  --icon-sm: 16px;
+  --icon-md: 20px;
+
+  /* проектные размеры: hero ring, график, ширина экрана */
+  --size-ring: 208px;
+  --size-chart: 160px;
+  --max-page-width: 480px;
+
+  /* мелкие размеры (kit spacing scale: 2px, 10px) */
+  --s-05: 2px;
+  --s-10: 10px;
+
+  /* цвет шапки для setHeaderColor */
+  --header-color: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  --header-color: var(--kit-gray-900);
+}
+
+:root[data-theme="dark"] {
+  --action-primary: var(--kit-blue-500);
+  --action-primary-hover: var(--kit-blue-600);
+  --action-primary-active: var(--kit-blue-700);
+  --action-secondary: var(--kit-gray-800);
+  --action-secondary-hover: var(--kit-gray-700);
+
+  --text-primary: var(--kit-gray-50);
+  --text-secondary: var(--kit-gray-400);
+  --text-tertiary: var(--kit-gray-500);
+  --text-disabled: var(--kit-gray-600);
+  --text-on-action: var(--kit-gray-950);
+
+  --surface-page: var(--kit-gray-950);
+  --surface-card: var(--kit-gray-900);
+  --surface-sunken: var(--kit-gray-900);
+  --border-default: var(--kit-gray-800);
+  --border-strong: var(--kit-gray-600);
+  --border-focus: var(--kit-blue-400, #60a5fa);
+
+  --interactive-hover-overlay: rgba(255, 255, 255, 0.06);
+  --interactive-active-overlay: rgba(255, 255, 255, 0.12);
+  --interactive-selected-bg: var(--kit-gray-800);
+  --interactive-selected-border: var(--kit-blue-500);
+
+  --success-bg: var(--kit-gray-900);
+  --error-bg: var(--kit-gray-900);
+  --warning-bg: var(--kit-gray-900);
+
+  --viz-track: var(--kit-gray-800);
+}

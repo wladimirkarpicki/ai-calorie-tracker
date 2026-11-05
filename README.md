@@ -1,13 +1,50 @@
 # Telegram-бот: подсчёт калорий по фото (рабочее название: CalSnap)
 
-> Статус: Этап 0 (Исследование рынка и стратегия) - в работе.
-> Последнее обновление: 2026-11-05.
+> Статус: Этап 0 завершён, Этап 6 (разработка MVP) начат.
+> Последнее обновление: 2026-11-06.
 
 ## Что это
 
 Telegram-бот, который по фотографии блюда определяет калорийность и БЖУ,
 считает дневной рацион (итог за день), выдаёт статистику за период
 и рекомендации.
+
+## Структура репозитория
+
+```
+backend/            бот и API (Python)
+  src/calsnap/
+    core/           чистые функции: нутриенты, валидация дигеста,
+                    норма (Миффлин-Сан Жеору), лимиты
+    vision/         цепочка фолбэков OpenRouter + промпты
+    bot/            хендлеры aiogram, i18n (RU/EN), initData HMAC,
+                    конфиг, форматирование карточек
+    db/             модели SQLAlchemy, дневной итог
+    api/            Mini App BFF (FastAPI)
+  prompts/          системные промпты RU и EN
+  tests/            55 тестов (unittest, без сторонних зависимостей)
+miniapp/            Mini App (Vite + React + TS)
+  src/tokens.css    токены из кита ~/.dsh/tokens
+  src/components/   Ring, MacroBar, MealCard, Select, PlanCard...
+  src/screens/      Today, Stats, Profile, Paywall (RU/EN, 2 темы)
+deploy/             nginx для раздачи Mini App и /api
+.github/workflows/  CI: ruff, pytest, гейты emoji/hardcode
+docker-compose.yml  bot, worker, api, postgres, redis, nginx
+```
+
+## Быстрый старт (dev)
+
+```
+# тесты ядра (встроенным Python достаточно)
+python -m unittest discover -s backend/tests -t backend
+
+# полный стек
+cp .env.example .env    # заполнить BOT_TOKEN и OPENROUTER_API_KEY
+docker compose up --build
+
+# Mini App
+cd miniapp && npm install && npm run dev
+```
 
 ## Правила работы над проектом
 
