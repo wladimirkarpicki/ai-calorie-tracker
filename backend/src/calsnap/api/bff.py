@@ -14,7 +14,9 @@ from __future__ import annotations
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
+from calsnap.api.deps import repository_dependency
 from calsnap.bot.webappauth import InitDataError, check_webapp_signature
+from calsnap.db.repository import Repository
 
 
 class AuthUser(BaseModel):
@@ -35,8 +37,9 @@ def require_user(x_telegram_init_data: str = Header(default=""),
         raise HTTPException(status_code=401, detail="invalid init data")
 
 
-def create_app(settings, repo, norms) -> FastAPI:
+def create_app(settings, session_factory, norms=None) -> FastAPI:
     app = FastAPI(title="CalSnap Mini App BFF", version="0.1.0")
+    get_repo = repository_dependency(session_factory)
 
     def auth(user: str = Header(default="")) -> AuthUser:
         return require_user(user, settings)
@@ -46,26 +49,31 @@ def create_app(settings, repo, norms) -> FastAPI:
         return {"status": "ok"}
 
     @app.get("/api/today")
-    async def today(user: AuthUser = Depends(auth)) -> dict:
-        return repo.today_payload(user.id, user.lang)
+    async def today(user: AuthUser = Depends(auth),
+                    repo: Repository = Depends(get_repo)) -> dict:
+        return await repo.today_payload(user.id, user.lang)
 
     @app.get("/api/stats")
-    async def stats(period: str = "week", user: AuthUser = Depends(auth)) -> dict:
+    async def stats(period: str = "week", user: AuthUser = Depends(auth),
+                    repo: Repository = Depends(get_repo)) -> dict:
         if period not in ("day", "week", "month"):
             raise HTTPException(status_code=400, detail="period must be day|week|month")
-        return repo.stats_payload(user.id, period, user.lang)
+        return await repo.stats_payload(user.id, period, user.lang)
 
     @app.get("/api/profile")
-    async def profile(user: AuthUser = Depends(auth)) -> dict:
-        return repo.profile_payload(user.id, user.lang)
+    async def profile(user: AuthUser = Depends(auth),
+                      repo: Repository = Depends(get_repo)) -> dict:
+        return await repo.profile_payload(user.id, user.lang)
 
     @app.post("/api/profile")
     async def update_profile(payload: dict,
-                             user: AuthUser = Depends(auth)) -> dict:
-        return repo.update_profile_and_norm(user.id, payload, norms)
+                             user: AuthUser = Depends(auth),
+                             repo: Repository = Depends(get_repo)) -> dict:
+        return await repo.update_profile_and_norm(user.id, payload, norms)
 
     @app.get("/api/quota")
-    async def quota(user: AuthUser = Depends(auth)) -> dict:
-        return repo.quota_payload(user.id)
+    async def quota(user: AuthUser = Depends(auth),
+                    repo: Repository = Depends(get_repo)) -> dict:
+        return await repo.quota_payload(user.id)
 
     return app

@@ -1,28 +1,25 @@
-"""Точка входа бота: long polling или webhook (docs/06)."""
+"""Точка входа бота: long polling, worker-контур и сессии к БД."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import os
+from contextlib import asynccontextmanager
 
 from aiogram import Bot, Dispatcher
-from arq import ArqRedis, create_pool
+from arq import create_pool
 from arq.connections import RedisSettings
 
 from calsnap.bot.config import load_settings
 from calsnap.bot.handlers import build_router
+from calsnap.db.repository import Repository
+from calsnap.db.session import init_db, make_engine, make_session_factory
 
 
-def build_dispatcher(settings, repo, queue) -> Dispatcher:
+def build_dispatcher(settings, repo_factory, queue) -> Dispatcher:
     dp = Dispatcher()
-    dp.include_router(build_router(settings, queue, repo))
+    dp.include_router(build_router(settings, queue, repo_factory))
     return dp
-
-
-async def _repo_stub():
-    """Заглушка репозитория до подключения БД (этап 6, docs/08)."""
-    raise NotImplementedError("repo реализуется в db/session.py на неделе 1-2")
 
 
 async def main() -> None:
@@ -30,18 +27,22 @@ async def main() -> None:
     settings = load_settings()
     bot = Bot(token=settings.bot_token)
     redis = await create_pool(RedisSettings.from_url(settings.redis_url))
+    engine = make_engine(settings.database_url)
+    await init_db(engine)
+    factory = make_session_factory(engine)
+
+    @asynccontextmanager
+    async def repo_factory():
+        async with factory() as session:
+            yield Repository(session)
+            await session.commit()
+
     try:
-        dp = build_dispatcher(settings, await _repo_stub(), redis)
-        if settings.use_webhook and settings.webhook_base_url:
-            await bot.set_webhook(
-                f"{settings.webhook_base_url}/webhook",
-                drop_pending_updates=True,
-            )
-            # webhook-режим требует веб-сервер (uvicorn + aiohttp handler)
-            raise NotImplementedError("webhook-режим подключается на этом же сервере")
+        dp = build_dispatcher(settings, repo_factory, redis)
         await dp.start_polling(bot, redis=redis, settings=settings)
     finally:
         await redis.close()
+        await engine.dispose()
         await bot.session.close()
 
 

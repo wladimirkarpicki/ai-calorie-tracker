@@ -1,0 +1,372 @@
+"""Репозиторий: единая точка доступа к данным для бота и BFF.
+
+Методы соответствуют контрактам handlers.py и api/bff.py. Время:
+timestamptz в UTC, день пользователя считается в его таймзоне.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from calsnap.core.digest import Digest, DigestError, parse_digest
+from calsnap.core.limits import FREE_DAILY_LIMIT, PRO_FAIR_USE_DAILY
+from calsnap.core.norm import Profile, daily_norm_kcal
+from calsnap.db.models import DailyRollup, Meal, MealItem, User
+from calsnap.db.rollup import DayProgress, MealRow, progress
+
+
+@dataclass(frozen=True)
+class QuotaView:
+    used_today: int
+    tariff: str
+
+
+class Repository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    # ---------- пользователи ----------
+
+    async def get_or_create_user(self, user_id: int, lang: str = "ru",
+                                 tz: str = "Europe/Moscow") -> User:
+        user = await self.session.get(User, user_id)
+        if user is None:
+            user = User(id=user_id, lang=lang, tz=tz,
+                        created_at=datetime.now(UTC))
+            self.session.add(user)
+            await self.session.flush()
+        return user
+
+    async def set_profile(self, user_id: int, **fields) -> User:
+        user = await self.get_or_create_user(user_id)
+        for key, value in fields.items():
+            if hasattr(user, key):
+                setattr(user, key, value)
+        if all(getattr(user, k) is not None for k in
+               ("sex", "birth_year", "height_cm", "weight_kg",
+                "activity", "goal")):
+            age = max(date.today().year - user.birth_year, 10)
+            profile = Profile(
+                sex=user.sex,
+                age=age,
+                height_cm=float(user.height_cm),
+                weight_kg=float(user.weight_kg),
+                activity=user.activity,
+                goal=user.goal,
+            )
+            user.norm_kcal = daily_norm_kcal(profile)
+        await self.session.flush()
+        return user
+
+    def lang_of(self, user_id: int) -> str:  # быстрый путь, кеш на уровне бота
+        cached = getattr(self, "_langs", {})
+        return cached.get(user_id, "ru")
+
+    def remember_lang(self, user_id: int, lang: str) -> None:
+        if not hasattr(self, "_langs"):
+            self._langs = {}
+        self._langs[user_id] = lang
+
+    # ---------- лимиты ----------
+
+    async def _meals_today(self, user: User) -> int:
+        start = self._local_day_start(user)
+        result = await self.session.execute(
+            select(func.count(Meal.id)).where(
+                Meal.user_id == user.id,
+                Meal.status != "deleted",
+                Meal.eaten_at >= start,
+            )
+        )
+        return int(result.scalar() or 0)
+
+    async def quota_of(self, user_id: int) -> QuotaView:
+        user = await self.get_or_create_user(user_id)
+        used = await self._meals_today(user)
+        return QuotaView(used_today=used, tariff=user.tariff)
+
+    async def consume_quota(self, user_id: int) -> bool:
+        user = await self.get_or_create_user(user_id)
+        return True  # учёт через fact записи приёмов
+
+    # ---------- приёмы ----------
+
+    async def save_meal_from_digest(self, user_id: int, digest: Digest,
+                                    model: str, photo_file_id: str | None = None,
+                                    photo_ttl_hours: int = 24) -> int:
+        from calsnap.bot.format import digest_energy
+        from calsnap.core.nutrition import Macros
+
+        user = await self.get_or_create_user(user_id)
+        # КБЖУ компонентов: пока берём оценку из ответа (база подключается
+        # на неделе 2, docs/08).
+        protein = sum(i.grams * 0.08 for i in digest.items)
+        fat = sum(i.grams * 0.06 for i in digest.items)
+        carbs = sum(i.grams * 0.15 for i in digest.items)
+        kcal_min, kcal_max = digest_energy(
+            digest,
+            type("M", (), {"protein_g": protein, "fat_g": fat,
+                           "carbs_g": carbs, "alcohol_g": digest.alcohol_grams})(),
+        )
+        now = datetime.now(UTC)
+        meal = Meal(
+            user_id=user.id,
+            eaten_at=now,
+            meal_type="snack",
+            source="photo",
+            photo_file_id=photo_file_id,
+            photo_expires_at=now + timedelta(hours=photo_ttl_hours),
+            status="recognized",
+            kcal_min=kcal_min,
+            kcal_max=kcal_max,
+            protein_g=round(protein, 1),
+            fat_g=round(fat, 1),
+            carbs_g=round(carbs, 1),
+            alcohol_g=digest.alcohol_grams,
+            confidence=digest.confidence,
+            model=model,
+            created_at=now,
+        )
+        self.session.add(meal)
+        await self.session.flush()
+        for item in digest.items:
+            self.session.add(MealItem(
+                meal_id=meal.id,
+                name_raw=item.name,
+                grams=item.grams,
+                hidden=item.hidden,
+                confidence=item.confidence,
+            ))
+        await self._refresh_rollup(user.id)
+        return meal.id
+
+    async def confirm_last_meal(self, user_id: int) -> None:
+        meal = await self._last_meal(user_id)
+        if meal and meal.status == "recognized":
+            meal.status = "corrected"
+        await self._refresh_rollup(user_id)
+
+    async def scale_last_meal(self, user_id: int, factor: float) -> None:
+        meal = await self._last_meal(user_id)
+        if meal is None:
+            return
+        meal.kcal_min = int(meal.kcal_min * factor)
+        meal.kcal_max = int(meal.kcal_max * factor)
+        meal.protein_g = meal.protein_g * factor
+        meal.fat_g = meal.fat_g * factor
+        meal.carbs_g = meal.carbs_g * factor
+        meal.alcohol_g = meal.alcohol_g * factor
+        meal.status = "corrected"
+        await self._refresh_rollup(user_id)
+
+    async def delete_meal(self, user_id: int, meal_id: int) -> None:
+        meal = await self.session.get(Meal, meal_id)
+        if meal and meal.user_id == user_id:
+            meal.status = "deleted"
+        await self._refresh_rollup(user_id)
+
+    async def digest_macros(self, meal_id: int) -> dict:
+        meal = await self.session.get(Meal, meal_id)
+        if meal is None:
+            raise DigestError("meal_missing", "meal not found")
+        return {
+            "protein_g": float(meal.protein_g or 0),
+            "fat_g": float(meal.fat_g or 0),
+            "carbs_g": float(meal.carbs_g or 0),
+            "alcohol_g": float(meal.alcohol_g or 0),
+        }
+
+    # ---------- сводки ----------
+
+    async def _last_meal(self, user_id: int) -> Meal | None:
+        result = await self.session.execute(
+            select(Meal)
+            .where(Meal.user_id == user_id, Meal.status != "deleted")
+            .order_by(Meal.id.desc())
+            .limit(1)
+        )
+        return result.scalar_one_or_none()
+
+    async def _day_meals(self, user: User, day: date) -> list[Meal]:
+        start, end = self._local_bounds(user, day)
+        result = await self.session.execute(
+            select(Meal).where(
+                Meal.user_id == user.id,
+                Meal.status != "deleted",
+                Meal.eaten_at >= start,
+                Meal.eaten_at < end,
+            ).order_by(Meal.eaten_at)
+        )
+        return list(result.scalars().all())
+
+    async def _refresh_rollup(self, user_id: int) -> None:
+        user = await self.session.get(User, user_id)
+        if user is None:
+            return
+        today = self._today(user)
+        meals = await self._day_meals(user, today)
+        summary = progress(
+            0,
+            [MealRow(Decimal(str((m.kcal_min + m.kcal_max) / 2)),
+                     m.protein_g or Decimal(0),
+                     m.fat_g or Decimal(0),
+                     m.carbs_g or Decimal(0),
+                     m.alcohol_g or Decimal(0)) for m in meals],
+        ).summary
+        rollup = await self.session.get(DailyRollup, (user_id, today))
+        if rollup is None:
+            rollup = DailyRollup(user_id=user_id, day=today)
+            self.session.add(rollup)
+        rollup.kcal = summary.eaten_kcal and int(round(float(summary.eaten_kcal))) or 0
+        rollup.protein_g = summary.protein_g
+        rollup.fat_g = summary.fat_g
+        rollup.carbs_g = summary.carbs_g
+        await self.session.flush()
+
+    async def render_today(self, user_id: int, lang: str) -> str:
+        from calsnap.bot.format import render_day
+        user = await self.get_or_create_user(user_id)
+        meals = await self._day_meals(user, self._today(user))
+        p = progress(user.norm_kcal or 2000, [
+            MealRow(Decimal(str((m.kcal_min + m.kcal_max) / 2)),
+                    m.protein_g or Decimal(0),
+                    m.fat_g or Decimal(0),
+                    m.carbs_g or Decimal(0),
+                    m.alcohol_g or Decimal(0)) for m in meals])
+        return render_day(p, lang)
+
+    async def render_pending_meal(self, user_id: int, lang: str) -> str:
+        meal = await self._last_meal(user_id)
+        if meal is None:
+            return ""
+        return f"{meal.kcal_min}-{meal.kcal_max} kcal"
+
+    # ---------- таймзона ----------
+
+    def _today(self, user: User) -> date:
+        try:
+            from zoneinfo import ZoneInfo
+            return datetime.now(ZoneInfo(user.tz or "UTC")).date()
+        except Exception:
+            return date.today()
+
+    def _local_day_start(self, user: User) -> datetime:
+        from zoneinfo import ZoneInfo
+        day = self._today(user)
+        return datetime.combine(day, datetime.min.time(),
+                                tzinfo=ZoneInfo(user.tz or "UTC"))
+
+    def _local_bounds(self, user: User, day: date) -> tuple[datetime, datetime]:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo(user.tz or "UTC")
+        start = datetime.combine(day, datetime.min.time(), tzinfo=tz)
+        return start, start + timedelta(days=1)
+
+    # ---------- BFF payloads ----------
+
+    async def today_payload(self, user_id: int, lang: str) -> dict:
+        user = await self.get_or_create_user(user_id)
+        meals = await self._day_meals(user, self._today(user))
+        used = await self._meals_today(user)
+        rows = [MealRow(Decimal(str((m.kcal_min + m.kcal_max) / 2)),
+                        m.protein_g or Decimal(0),
+                        m.fat_g or Decimal(0),
+                        m.carbs_g or Decimal(0),
+                        m.alcohol_g or Decimal(0)) for m in meals]
+        p = progress(user.norm_kcal or 2000, rows)
+        limit = FREE_DAILY_LIMIT if user.tariff == "free" else PRO_FAIR_USE_DAILY
+        return {
+            "norm_kcal": user.norm_kcal or 2000,
+            "eaten": p.eaten,
+            "left": p.left,
+            "protein_g": float(p.summary.protein_g),
+            "fat_g": float(p.summary.fat_g),
+            "carbs_g": float(p.summary.carbs_g),
+            "quota": {"used": used, "limit": limit, "tariff": user.tariff},
+            "meals": [{
+                "id": m.id,
+                "dish": (m.items[0].name_raw if m.items else "блюдо"),
+                "kcal_min": m.kcal_min or 0,
+                "kcal_max": m.kcal_max or 0,
+                "grams": sum(float(i.grams) for i in m.items) or 0,
+                "protein_g": float(m.protein_g or 0),
+                "fat_g": float(m.fat_g or 0),
+                "carbs_g": float(m.carbs_g or 0),
+                "eaten_at": m.eaten_at.isoformat(),
+                "source": m.source,
+                "status": m.status,
+            } for m in meals],
+        }
+
+    async def stats_payload(self, user_id: int, period: str, lang: str) -> dict:
+        user = await self.get_or_create_user(user_id)
+        days = {"day": 1, "week": 7, "month": 30}[period]
+        bars = []
+        for offset in range(days - 1, -1, -1):
+            day = self._today(user) - timedelta(days=offset)
+            meals = await self._day_meals(user, day)
+            kcal = int(round(float(sum(
+                (m.kcal_min + m.kcal_max) / 2 for m in meals))))
+            bars.append({"day": day.isoformat(), "kcal": kcal})
+        avg = int(sum(b["kcal"] for b in bars) / max(len(bars), 1))
+        norm = user.norm_kcal or 2000
+        return {
+            "period": period,
+            "avg_kcal": avg,
+            "days_in_goal": sum(1 for b in bars if 0 < b["kcal"] <= norm),
+            "streak": max_streak(bars, norm),
+            "bars": bars,
+            "norm_kcal": norm,
+        }
+
+    async def profile_payload(self, user_id: int, lang: str) -> dict:
+        user = await self.get_or_create_user(user_id)
+        return {
+            "norm_kcal": user.norm_kcal or 2000,
+            "goal": user.goal or "maintain",
+            "activity": user.activity or "light",
+            "weight_kg": float(user.weight_kg) if user.weight_kg else None,
+            "lang": user.lang,
+            "tariff": user.tariff,
+        }
+
+    async def update_profile_and_norm(self, user_id: int, payload: dict,
+                                      norms) -> dict:
+        allowed = {k: payload[k] for k in
+                   ("sex", "activity", "goal", "weight_kg", "height_cm",
+                    "birth_year") if k in payload}
+        await self.set_profile(user_id, **allowed)
+        return await self.profile_payload(user_id, "ru")
+
+    async def quota_payload(self, user_id: int) -> dict:
+        view = await self.quota_of(user_id)
+        limit = FREE_DAILY_LIMIT if view.tariff == "free" else PRO_FAIR_USE_DAILY
+        return {
+            "used": view.used_today,
+            "limit": limit,
+            "left": max(limit - view.used_today, 0),
+            "tariff": view.tariff,
+        }
+
+    async def request_delete(self, user_id: int) -> None:
+        user = await self.get_or_create_user(user_id)
+        user.is_blocked = True
+        await self.session.flush()
+
+
+def max_streak(bars: list[dict], norm: int) -> int:
+    best = 0
+    run = 0
+    for bar in bars:
+        if 0 < bar["kcal"] <= norm:
+            run += 1
+            best = max(best, run)
+        else:
+            run = 0
+    return best
