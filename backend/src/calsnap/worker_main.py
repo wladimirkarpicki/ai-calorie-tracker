@@ -1,4 +1,4 @@
-"""Точка входа worker-а (arq): задачи анализа фото + cron-сверка платежей.
+"""Точка входа worker-а (arq): фото, голос, cron-сверка платежей.
 
 Сверка платежей идёт двумя путями: фоновая задача на старте и cron
 раз в 5 минут (на случай, если фоновую задачу потеряли при рестарте).
@@ -16,7 +16,7 @@ from arq.connections import RedisSettings
 
 from calsnap.bot.config import load_settings
 from calsnap.payments.reconcile import reconcile_loop, reconcile_once
-from calsnap.worker import analyze_photo
+from calsnap.worker import analyze_photo, analyze_voice
 
 RECONCILE_MINUTES = frozenset(range(0, 60, 5))
 
@@ -47,7 +47,7 @@ async def reconcile_job(ctx) -> dict:
 
 def build_worker(redis_url: str) -> Worker:
     return Worker(
-        functions=[analyze_photo, reconcile_job],
+        functions=[analyze_photo, analyze_voice, reconcile_job],
         redis_settings=RedisSettings.from_url(redis_url),
         on_startup=startup,
         on_shutdown=shutdown,
