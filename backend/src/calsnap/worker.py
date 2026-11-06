@@ -103,3 +103,63 @@ async def analyze_photo(ctx, user_id: int, chat_id: int, message_id: int,
     await bot.edit_message_text(chat_id=chat_id, message_id=message_id, text=text)
     return {"status": "ok", "meal_id": meal_id, "model": result.model,
             "dish": result.digest.dish}
+
+
+async def analyze_voice(ctx, user_id: int, chat_id: int, message_id: int,
+                        file_id: str, lang: str) -> dict:
+    """Голос -> текст (faster-whisper) -> дигест (цепочка vision) -> дневник."""
+    settings = ctx["settings"]
+    bot: Bot = ctx["bot"]
+
+    file = await bot.get_file(file_id)
+    buffer = io.BytesIO()
+    await bot.download_file(file.file_path, buffer)
+
+    from calsnap.speech.transcribe import RouterTranscriber, TranscriptionError
+
+    try:
+        transcription = RouterTranscriber().transcribe(
+            buffer.getvalue(), language="ru" if lang != "en" else "en")
+    except TranscriptionError as exc:
+        logger.warning("asr failed for user %s: %s", user_id, exc)
+        await bot.edit_message_text(chat_id=chat_id, message_id=message_id,
+                                    text=lang_text(lang, "photo_unavailable"))
+        return {"status": "failed", "reason": str(exc)}
+
+    if not transcription.text:
+        await bot.edit_message_text(chat_id=chat_id, message_id=message_id,
+                                    text=lang_text(lang, "photo_blurry"))
+        return {"status": "failed", "reason": "empty transcript"}
+
+    from calsnap.vision.text import parse_text_meal
+
+    try:
+        digest = parse_text_meal(
+            text=transcription.text,
+            lang=lang,
+            chain=settings.vision_chain,
+            client=ctx["http_client"],
+            api_key=settings.openrouter_api_key,
+        )
+    except Exception as exc:
+        logger.warning("text parse failed for user %s: %s", user_id, exc)
+        await bot.edit_message_text(chat_id=chat_id, message_id=message_id,
+                                    text=lang_text(lang, "photo_unavailable"))
+        return {"status": "failed", "reason": f"text parse: {exc}"}
+
+    repo = ctx["repo_factory"]
+    async with repo() as repository:  # type: ignore[union-attr]
+        meal_id = await repository.save_meal_from_digest(
+            user_id=user_id, digest=digest, model="voice+text-chain:free",
+            photo_file_id=None)
+        await repository.session.commit()
+
+    from calsnap.bot.format import render_meal_card, MacrosOut
+
+    macros = await repository.digest_macros(meal_id)
+    text = render_meal_card(digest, MacrosOut(
+        protein_g=macros["protein_g"], fat_g=macros["fat_g"],
+        carbs_g=macros["carbs_g"], alcohol_g=macros["alcohol_g"],
+        kcal_estimate=0), lang)
+    await bot.edit_message_text(chat_id=chat_id, message_id=message_id, text=text)
+    return {"status": "ok", "meal_id": meal_id, "transcript": transcription.text}

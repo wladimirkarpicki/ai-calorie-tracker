@@ -14,6 +14,9 @@ dependencies = [
     "uvicorn[standard]==0.38.0",
     "pydantic==2.12.4",
     "Pillow==11.3.0",
+    "onnx-asr[cpu,hub]==0.12.0",
+    "soundfile==0.13.1",
+    "faster-whisper==1.2.1",
 ]
 
 [project.optional-dependencies]
