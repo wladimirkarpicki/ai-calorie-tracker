@@ -43,6 +43,9 @@ def require_user(x_telegram_init_data: str = Header(default=""),
 def create_app(settings, session_factory, norms=None) -> FastAPI:
     app = FastAPI(title="CalSnap Mini App BFF", version="0.1.0")
     get_repo = repository_dependency(session_factory)
+    from calsnap.vision.http import default_client
+
+    http_client = default_client()
 
     def auth(user: str = Header(default="")) -> AuthUser:
         return require_user(user, settings)
@@ -83,6 +86,55 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
     async def advice(user: AuthUser = Depends(auth),
                      repo: Repository = Depends(get_repo)) -> dict:
         return await repo.advice_payload(user.id, user.lang)
+
+    @app.post("/api/meals/barcode")
+    async def meal_from_barcode(payload: dict,
+                                user: AuthUser = Depends(auth),
+                                repo: Repository = Depends(get_repo)) -> dict:
+        """Штрихкод -> продукт -> приём. Без LLM, точные КБЖУ."""
+        from calsnap.core.barcode import BarcodeLookup, suggested_grams
+        from calsnap.bot.meal_handlers import _save_product_meal
+
+        barcode = str(payload.get("barcode", ""))
+        grams = payload.get("grams")
+        product = BarcodeLookup().lookup(barcode)
+        if product is None:
+            raise HTTPException(status_code=404, detail="product not found")
+        grams = float(grams) if grams else suggested_grams(product)
+        meal_id = await _save_product_meal(repo, user.id, product, grams)
+        await repo.session.commit()
+        return {"meal_id": meal_id, "name": product.name,
+                "grams": grams, "source": product.source}
+
+    @app.post("/api/meals/text")
+    async def meal_from_text(payload: dict,
+                             user: AuthUser = Depends(auth),
+                             repo: Repository = Depends(get_repo)) -> dict:
+        """Текст -> дигест (цепочка vision) -> превью без записи."""
+        from calsnap.vision.text import parse_text_meal
+
+        text = str(payload.get("text", ""))
+        try:
+            digest = parse_text_meal(
+                text=text, lang=user.lang,
+                chain=settings.vision_chain,
+                client=http_client,
+                api_key=settings.openrouter_api_key,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=422,
+                                detail=f"cannot parse text: {exc}")
+        return {"digest": {
+            "dish": digest.dish,
+            "total_grams": digest.total_grams,
+            "confidence": digest.confidence,
+            "items": [{"name": i.name, "grams": i.grams,
+                       "confidence": i.confidence, "hidden": i.hidden}
+                      for i in digest.items],
+            "alcohol_grams": digest.alcohol_grams,
+            "range_pct": digest.range_pct,
+            "portion_note": digest.portion_note,
+        }}
 
     @app.post("/webhook/cryptomus")
     async def cryptomus_webhook(request: Request,

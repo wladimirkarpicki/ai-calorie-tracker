@@ -24,10 +24,12 @@ export function ProfileScreen({
   lang,
   scheme,
   onScheme,
+  onOpenTariff,
 }: {
   lang: Lang;
   scheme: "light" | "dark";
   onScheme: (scheme: "light" | "dark") => void;
+  onOpenTariff: () => void;
 }) {
   const t = (key: TKey) => translate(lang, key);
   const [data, setData] = useState<ProfilePayload | null>(null);
@@ -119,6 +121,13 @@ export function ProfileScreen({
                 label={t("profile_theme")}
               />
             </ProfileRow>
+          </Card>
+
+          <Card title={t("screen_tariff")}>
+            <p className="screen__hint">{t("pay_note")}</p>
+            <Button onClick={onOpenTariff}>
+              {t("screen_tariff")}
+            </Button>
           </Card>
 
           <Card title={t("profile_privacy")}>

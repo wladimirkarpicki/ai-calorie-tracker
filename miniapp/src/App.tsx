@@ -5,6 +5,8 @@ import { TodayScreen, fetchToday } from "./screens/TodayScreen";
 import { StatsScreen } from "./screens/StatsScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
 import { PaywallScreen } from "./screens/PaywallScreen";
+import { AddMealScreen } from "./screens/AddMealScreen";
+import { AdviceScreen } from "./screens/AdviceScreen";
 import { IconCamera, IconChart, IconPlus, IconUser } from "./components/icons";
 import { detectLang, type Lang } from "./i18n";
 import { applyTheme, initTelegram, webApp } from "./telegram";
@@ -63,9 +65,16 @@ export default function App() {
           onRetry={loadToday}
         />
       ) : null}
+      {screen === "add" ? <AddMealScreen lang={lang} /> : null}
+      {screen === "advice" ? <AdviceScreen lang={lang} /> : null}
       {screen === "stats" ? <StatsScreen lang={lang} /> : null}
       {screen === "profile" ? (
-        <ProfileScreen lang={lang} scheme={scheme} onScheme={onSchemeChange} />
+        <ProfileScreen
+          lang={lang}
+          scheme={scheme}
+          onScheme={onSchemeChange}
+          onOpenTariff={() => setScreen("tariff")}
+        />
       ) : null}
       {screen === "tariff" ? (
         <PaywallScreen
@@ -84,18 +93,25 @@ export default function App() {
           {lang === "ru" ? "Сегодня" : "Today"}
         </button>
         <button type="button"
+          className={`nav__item${screen === "add" ? " nav__item--selected" : ""}`}
+          aria-current={screen === "add" ? "page" : undefined}
+          onClick={() => setScreen("add")}>
+          <IconPlus />
+          {lang === "ru" ? "Добавить" : "Add"}
+        </button>
+        <button type="button"
+          className={`nav__item${screen === "advice" ? " nav__item--selected" : ""}`}
+          aria-current={screen === "advice" ? "page" : undefined}
+          onClick={() => setScreen("advice")}>
+          <IconChart />
+          {lang === "ru" ? "Советы" : "Advice"}
+        </button>
+        <button type="button"
           className={`nav__item${screen === "stats" ? " nav__item--selected" : ""}`}
           aria-current={screen === "stats" ? "page" : undefined}
           onClick={() => setScreen("stats")}>
           <IconChart />
           {lang === "ru" ? "Статистика" : "Stats"}
-        </button>
-        <button type="button"
-          className={`nav__item${screen === "tariff" ? " nav__item--selected" : ""}`}
-          aria-current={screen === "tariff" ? "page" : undefined}
-          onClick={() => setScreen("tariff")}>
-          <IconPlus />
-          {lang === "ru" ? "Тариф" : "Tariff"}
         </button>
         <button type="button"
           className={`nav__item${screen === "profile" ? " nav__item--selected" : ""}`}
