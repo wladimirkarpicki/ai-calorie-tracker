@@ -6,6 +6,30 @@ on:
   pull_request:
 
 jobs:
+  workflow-parse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate workflow YAML (colon guard)
+        run: |
+          python3 - <<'PY'
+          import sys, pathlib
+          try:
+              import yaml
+          except ImportError:
+              print("pyyaml required; installing")
+              sys.exit(1)
+          bad = False
+          for f in pathlib.Path('.github/workflows').glob('*.yml'):
+              try:
+                  doc = yaml.safe_load(f.read_text(encoding='utf-8'))
+                  if not doc.get('jobs'):
+                      print(f'EMPTY JOBS: {f}'); bad = True
+              except Exception as e:
+                  print(f'YAML FAIL {f}: {e}'); bad = True
+          sys.exit(1 if bad else 0)
+          PY
+
   backend-tests:
     runs-on: ubuntu-latest
     defaults:
@@ -22,7 +46,7 @@ jobs:
         run: ruff check .
       - name: Unit tests (unittest, без внешних зависимостей)
         run: python -m unittest discover -s tests -t .
-      - name: Async tests (pytest: repo + dialogs)
+      - name: Async tests (pytest, repo + dialogs)
         run: pytest -q
 
   gates:

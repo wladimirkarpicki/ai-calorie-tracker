@@ -22,7 +22,7 @@ jobs:
       image_tag: ${{ steps.meta.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
-      - name: Guard: PROD required
+      - name: Guard - PROD required
         run: |
           if [ "${{ inputs.confirm }}" != "PROD" ]; then
             echo "::error::confirm must be PROD"
