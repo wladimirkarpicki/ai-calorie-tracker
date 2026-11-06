@@ -10,10 +10,10 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+from urllib.parse import urlencode
 
 import pytest
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
-from urllib.parse import urlencode
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calsnap.api.bff import create_app
 from calsnap.bot.config import Settings
@@ -72,7 +72,6 @@ def app_with_ton():
     asyncio.run(_init())
     app = create_app(settings, make_session_factory(engine))
     # включаем TON-рейл точечно в приложении
-    from calsnap.payments.base import RailKind
     from calsnap.payments.ton import TonConnectRail
     app.state.ton_rail = TonConnectRail(receiving_wallet="EQReceivingAddress")
     return TestClient(app)

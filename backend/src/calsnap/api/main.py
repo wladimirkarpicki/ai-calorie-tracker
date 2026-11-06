@@ -7,8 +7,6 @@ calsnap.api.main:app`.
 
 from __future__ import annotations
 
-import os
-
 from calsnap.api.bff import create_app
 from calsnap.bot.config import load_settings
 from calsnap.db.session import make_engine, make_session_factory

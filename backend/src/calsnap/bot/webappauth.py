@@ -49,7 +49,7 @@ def check_webapp_signature(token: str, init_data: str,
     try:
         auth_date = int(auth_date_raw)
     except ValueError:
-        raise InitDataError("auth_date_invalid")
+        raise InitDataError("auth_date_invalid") from None
     if max_age and int(time.time()) - auth_date > max_age:
         raise InitDataError("auth_date_expired")
     user_raw = data.get("user")
@@ -62,4 +62,4 @@ def user_id_from_init_data(init_data: dict) -> int:
     user = init_data.get("user")
     if isinstance(user, dict) and "id" in user:
         return int(user["id"])
-    raise InitDataError("user_missing")
+    raise InitDataError("user_missing") from None

@@ -8,7 +8,6 @@ from calsnap.payments.base import PlanKind
 from calsnap.payments.ton import TonInvoice, usd_to_units
 from calsnap.payments.ton_verify import (
     TonPaymentVerifier,
-    Verification,
     VerifyResult,
     expected_units,
 )

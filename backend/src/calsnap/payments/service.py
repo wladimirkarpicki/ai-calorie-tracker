@@ -68,7 +68,6 @@ class PaymentService:
         from calsnap.payments.base import PaymentEvent, PaymentStatus
         from calsnap.payments.ton import TonInvoice
         from calsnap.payments.ton_verify import (
-            TonPaymentVerifier,
             VerifyResult,
         )
 
@@ -106,8 +105,8 @@ class PaymentService:
 
         if not self.rails.get("ton"):
             return None
-        from calsnap.payments.tonapi import TonapiClient
         from calsnap.payments.ton_verify import TonPaymentVerifier
+        from calsnap.payments.tonapi import TonapiClient
 
         rail = self.rails["ton"]
         client = TonapiClient(api_key=os.getenv("TONAPI_KEY", ""))

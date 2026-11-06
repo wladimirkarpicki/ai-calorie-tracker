@@ -15,7 +15,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.methods.base import TelegramMethod
 from aiogram.types import CallbackQuery, Chat, Message, Update, User
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calsnap.bot.config import Settings
 from calsnap.bot.handlers import build_router
@@ -31,9 +31,9 @@ class StubBot(Bot):
 
     def __init__(self) -> None:
         super().__init__(token="123456:AAHfakeTokenForTests")
-        self.calls: list[BotMethod] = []
+        self.calls: list[TelegramMethod] = []
 
-    async def __call__(self, method: BotMethod, timeout=None):
+    async def __call__(self, method: TelegramMethod, timeout=None):
         self.calls.append(method)
         method_name = type(method).__name__
         if method_name == "SendInvoice":

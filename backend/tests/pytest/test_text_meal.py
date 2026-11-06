@@ -65,7 +65,6 @@ def test_text_empty_rejected():
 
 def test_text_chain_fallback():
     """Одна модель в цепочке: ответ без JSON -> ошибка без падения."""
-    from calsnap.vision.chain import MVP_FREE_CHAIN
 
     client = FakeClient([
         text_response("not a json"),

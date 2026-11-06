@@ -5,8 +5,17 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, \
-    Integer, Numeric, String, Text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -34,7 +43,7 @@ class User(Base):
     consent_photo_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
 
-    meals: Mapped[list["Meal"]] = relationship(back_populates="user",
+    meals: Mapped[list[Meal]] = relationship(back_populates="user",
                                                cascade="all, delete-orphan")
 
 
@@ -60,7 +69,7 @@ class Meal(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     user: Mapped[User] = relationship(back_populates="meals")
-    items: Mapped[list["MealItem"]] = relationship(back_populates="meal",
+    items: Mapped[list[MealItem]] = relationship(back_populates="meal",
                                                    cascade="all, delete-orphan")
 
 

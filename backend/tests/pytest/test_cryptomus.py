@@ -8,11 +8,11 @@ import hashlib
 import json
 
 import pytest
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calsnap.db.models import Base
 from calsnap.db.repository import Repository
-from calsnap.payments.base import PaymentStatus, PlanKind
+from calsnap.payments.base import PlanKind
 from calsnap.payments.cryptomus import (
     CryptomusRail,
     generate_reference,
@@ -86,8 +86,9 @@ async def test_reference_format(stack):
 async def test_webhook_paid_grants_pro(stack):
     repo, service, session = stack
     reference = generate_reference(11)
-    from calsnap.db.models import Payment
     from datetime import UTC, datetime
+
+    from calsnap.db.models import Payment
 
     session.add(Payment(id=reference, user_id=11, provider="crypto",
                         sku=PlanKind.PRO_MONTH.value, status="pending",
@@ -110,8 +111,9 @@ async def test_webhook_paid_grants_pro(stack):
 async def test_webhook_confirm_check_does_not_grant(stack):
     repo, service, session = stack
     reference = generate_reference(12)
-    from calsnap.db.models import Payment
     from datetime import UTC, datetime
+
+    from calsnap.db.models import Payment
 
     session.add(Payment(id=reference, user_id=12, provider="crypto",
                         sku=PlanKind.PRO_MONTH.value, status="pending",

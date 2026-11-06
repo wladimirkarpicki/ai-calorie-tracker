@@ -14,11 +14,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from calsnap.core.digest import Digest, DigestError, parse_digest
+from calsnap.core.digest import Digest, DigestError
 from calsnap.core.limits import FREE_DAILY_LIMIT, PRO_FAIR_USE_DAILY
 from calsnap.core.norm import Profile, daily_norm_kcal
 from calsnap.db.models import DailyRollup, Meal, MealItem, User
-from calsnap.db.rollup import DayProgress, MealRow, progress
+from calsnap.db.rollup import MealRow, progress
 
 
 @dataclass(frozen=True)
@@ -92,8 +92,9 @@ class Repository:
         return QuotaView(used_today=used, tariff=user.tariff)
 
     async def consume_quota(self, user_id: int) -> bool:
-        user = await self.get_or_create_user(user_id)
-        return True  # учёт через fact записи приёмов
+        # учёт идёт через факт записи приёма (meals), отдельный счётчик
+        # не нужен: лимит = количество приёмов за день.
+        return True
 
     # ---------- приёмы ----------
 
@@ -101,7 +102,6 @@ class Repository:
                                     model: str, photo_file_id: str | None = None,
                                     photo_ttl_hours: int = 24) -> int:
         from calsnap.bot.format import digest_energy
-        from calsnap.core.nutrition import Macros
 
         user = await self.get_or_create_user(user_id)
         # КБЖУ компонентов: пока берём оценку из ответа (база подключается

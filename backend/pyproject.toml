@@ -41,3 +41,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "W"]
+
+[tool.ruff.lint.per-file-ignores]
+# FastAPI паттерн: Depends() в defaults - единственный способ для DI
+"src/calsnap/api/*.py" = ["B008"]

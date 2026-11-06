@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from calsnap.core.digest import Digest, DigestError, parse_digest
-from calsnap.vision.chain import HttpClient, MVP_FREE_CHAIN
+from calsnap.vision.chain import MVP_FREE_CHAIN, HttpClient
 
 TEXT_SYSTEM_RU = (
     "Ты нутрициолог-аналитик. Пользователь описывает еду текстом. "

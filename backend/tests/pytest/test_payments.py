@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 from aiogram.types import LabeledPrice  # noqa: F401  (проверка окружения aiogram)
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calsnap.db.models import Base, Payment
 from calsnap.db.repository import Repository

@@ -6,7 +6,6 @@ import json
 
 import pytest
 
-from calsnap.core.digest import DigestError
 from calsnap.vision.google import GoogleVisionClient, GoogleVisionError
 
 GOOD_JSON = {

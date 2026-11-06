@@ -8,13 +8,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from calsnap.core.barcode import (  # noqa: E402
     BarcodeLookup,
-    Product,
     normalize_barcode,
     parse_off_product,
     product_kcal,
     product_macros,
 )
-
 
 OFF_PAYLOAD = {
     "product": {

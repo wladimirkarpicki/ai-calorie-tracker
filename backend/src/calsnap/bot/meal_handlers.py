@@ -18,14 +18,18 @@ from decimal import Decimal
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, InlineKeyboardButton, \
-    InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from calsnap.bot import i18n
-from calsnap.core.barcode import BarcodeLookup, Product, product_kcal, \
-    product_macros, suggested_grams
+from calsnap.core.barcode import (
+    BarcodeLookup,
+    Product,
+    product_kcal,
+    product_macros,
+    suggested_grams,
+)
 from calsnap.core.digest import Digest, DigestItem
-from calsnap.core.nutrition import apply_range, energy_from_macros, Macros
+from calsnap.core.nutrition import Macros, apply_range, energy_from_macros
 from calsnap.vision.text import parse_text_meal
 
 BARCODE_RE = re.compile(r"^\d{8,14}$")
@@ -102,8 +106,8 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
             await call.answer("Продукт не найден", show_alert=True)
             return
         async with repo_factory() as repo:
-            meal_id = await _save_product_meal(repo, call.from_user.id,
-                                               product, grams)
+            await _save_product_meal(repo, call.from_user.id,
+                                            product, grams)
         await call.answer()
         await call.message.edit_reply_markup(None)
         await call.message.answer(f"Записал: {product.name}, "
@@ -178,8 +182,9 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
 async def _save_product_meal(repo, user_id: int, product: Product,
                             grams: float) -> int:
     """Пишем приём из продукта (off/perekus) без LLM: точные КБЖУ."""
-    from calsnap.db.models import Meal, MealItem
     from datetime import UTC, datetime
+
+    from calsnap.db.models import Meal, MealItem
 
     macros = product_macros(product, grams)
     kcal = product_kcal(product, grams)

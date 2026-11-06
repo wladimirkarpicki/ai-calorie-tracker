@@ -29,7 +29,7 @@ GOOD_DIGEST = {
 
 @pytest.fixture()
 async def repo():
-    from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
     engine = create_async_engine(SQLITE_URL)
     async with engine.begin() as conn:

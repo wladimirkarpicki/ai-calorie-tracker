@@ -8,20 +8,18 @@ from __future__ import annotations
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import (
-    CallbackQuery,
     InlineKeyboardMarkup,
     LabeledPrice,
     Message,
     PreCheckoutQuery,
     ReplyKeyboardMarkup,
-    KeyboardButton,
 )
 
 from calsnap.bot import i18n
 from calsnap.bot.config import Settings
-from calsnap.payments.base import PaymentEvent, PaymentStatus, PlanKind
-from calsnap.payments.stars import StarsRail, stars_price
 from calsnap.bot.handlers import paywall_keyboard
+from calsnap.payments.base import PaymentEvent, PaymentStatus, PlanKind
+from calsnap.payments.stars import stars_price
 
 
 def tariff_keyboard(lang: str) -> ReplyKeyboardMarkup:
@@ -51,7 +49,6 @@ def build_payment_router(settings: Settings, service_factory) -> Router:
         plan = PlanKind.PRO_MONTH if i18n.t(lang, "pro_month") == message.text \
             else PlanKind.PRO_YEAR
         async with service_factory() as service:
-            from calsnap.payments.service import default_service
 
             # rail выбора: stars по умолчанию (ToS 6.2)
             payment, invoice = await service.create_payment(

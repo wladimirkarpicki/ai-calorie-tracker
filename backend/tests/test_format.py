@@ -13,7 +13,7 @@ from calsnap.bot.format import (  # noqa: E402
     render_day,
     render_meal_card,
 )
-from calsnap.core.digest import Digest, DigestItem, parse_digest  # noqa: E402
+from calsnap.core.digest import parse_digest  # noqa: E402
 from calsnap.db.rollup import MealRow, progress  # noqa: E402
 
 GOOD = {
@@ -31,7 +31,7 @@ class FormatTests(unittest.TestCase):
         macros = MacrosOut(protein_g=28, fat_g=26, carbs_g=74,
                            alcohol_g=0, kcal_estimate=0)
         lo, hi = digest_energy(digest, macros)
-        total = 28 * 4 + 26 * 9 + 74 * 4  # 642
+        # 28*4 + 26*9 + 74*4 = 642 ккал
         self.assertEqual((lo, hi), (578, 706))
 
     def test_alcohol_separate_in_card(self):

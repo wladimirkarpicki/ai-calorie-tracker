@@ -11,15 +11,13 @@
 
 from __future__ import annotations
 
-import json
-
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel
 
 from calsnap.api.deps import repository_dependency
 from calsnap.bot.webappauth import InitDataError, check_webapp_signature
 from calsnap.db.repository import Repository
-from calsnap.payments.cryptomus import CryptomusRail, CryptomusError
+from calsnap.payments.cryptomus import CryptomusError, CryptomusRail
 
 
 class AuthUser(BaseModel):
@@ -37,7 +35,8 @@ def require_user(x_telegram_init_data: str = Header(default=""),
         return AuthUser(id=int(user["id"]),
                         lang=user.get("language_code", "ru"))
     except (InitDataError, KeyError, TypeError, ValueError):
-        raise HTTPException(status_code=401, detail="invalid init data")
+        raise HTTPException(status_code=401,
+                            detail="invalid init data") from None
 
 
 def create_app(settings, session_factory, norms=None) -> FastAPI:
@@ -100,7 +99,7 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         service = default_service(repo)
         if "ton" not in service.rails:
             raise HTTPException(status_code=409,
-                                detail="TON rail is not configured")
+                                detail="TON rail is not configured") from None
         payment, invoice = await service.create_payment(
             user.id, plan, "ton", "CalSnap Pro " + plan_raw)
         await repo.session.commit()
@@ -130,16 +129,17 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         service = default_service(repo)
         outcome = await service.verify_ton_payment(reference)
         await repo.session.commit()
-        status = 200 if outcome in ("paid", "pending", "duplicate") else 409
-        return {"reference": reference, "outcome": outcome}
+        accepted = outcome in ("paid", "pending", "duplicate")
+        return {"reference": reference, "outcome": outcome,
+                "status": "accepted" if accepted else "conflict"}
 
     @app.post("/api/meals/barcode")
     async def meal_from_barcode(payload: dict,
                                 user: AuthUser = Depends(auth),
                                 repo: Repository = Depends(get_repo)) -> dict:
         """Штрихкод -> продукт -> приём. Без LLM, точные КБЖУ."""
-        from calsnap.core.barcode import BarcodeLookup, suggested_grams
         from calsnap.bot.meal_handlers import _save_product_meal
+        from calsnap.core.barcode import BarcodeLookup, suggested_grams
 
         barcode = str(payload.get("barcode", ""))
         grams = payload.get("grams")
@@ -169,7 +169,7 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
             )
         except Exception as exc:
             raise HTTPException(status_code=422,
-                                detail=f"cannot parse text: {exc}")
+                                detail=f"cannot parse text: {exc}") from exc
         return {"digest": {
             "dish": digest.dish,
             "total_grams": digest.total_grams,
@@ -192,7 +192,8 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         try:
             event = rail.verify_webhook(body, headers)
         except CryptomusError:
-            raise HTTPException(status_code=403, detail="bad signature")
+            raise HTTPException(status_code=403,
+                                detail="bad signature") from None
         from calsnap.payments.service import PaymentService
         from calsnap.payments.stars import StarsRail
 

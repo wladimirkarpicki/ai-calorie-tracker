@@ -15,7 +15,7 @@ from __future__ import annotations
 import base64
 import json
 from dataclasses import dataclass, field
-from typing import Callable, Protocol
+from typing import Protocol
 
 from calsnap.core.digest import Digest, DigestError, parse_digest
 

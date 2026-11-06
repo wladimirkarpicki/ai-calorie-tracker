@@ -56,11 +56,9 @@ async def _analyze_with_fallback(image_bytes: bytes, system_prompt: str,
     (docs/15). Код цепочки OpenRouter остаётся за флагом
     VISION_PROVIDER=openrouter на случай аварий.
     """
-    from calsnap.core.digest import DigestError
     from calsnap.vision.chain import (
         VisionResult,
         VisionUnavailableError,
-        analyze_image,
     )
     from calsnap.vision.google import GoogleVisionClient, GoogleVisionError
 
@@ -203,7 +201,7 @@ async def analyze_voice(ctx, user_id: int, chat_id: int, message_id: int,
             photo_file_id=None)
         await repository.session.commit()
 
-    from calsnap.bot.format import render_meal_card, MacrosOut
+    from calsnap.bot.format import MacrosOut, render_meal_card
 
     macros = await repository.digest_macros(meal_id)
     text = render_meal_card(digest, MacrosOut(
