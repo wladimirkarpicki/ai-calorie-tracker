@@ -125,11 +125,11 @@ class Repository:
             status="recognized",
             kcal_min=kcal_min,
             kcal_max=kcal_max,
-            protein_g=round(protein, 1),
-            fat_g=round(fat, 1),
-            carbs_g=round(carbs, 1),
-            alcohol_g=digest.alcohol_grams,
-            confidence=digest.confidence,
+            protein_g=Decimal(str(round(protein, 1))),
+            fat_g=Decimal(str(round(fat, 1))),
+            carbs_g=Decimal(str(round(carbs, 1))),
+            alcohol_g=Decimal(str(digest.alcohol_grams)),
+            confidence=Decimal(str(digest.confidence)),
             model=model,
             created_at=now,
         )
@@ -156,12 +156,13 @@ class Repository:
         meal = await self._last_meal(user_id)
         if meal is None:
             return
-        meal.kcal_min = int(meal.kcal_min * factor)
-        meal.kcal_max = int(meal.kcal_max * factor)
-        meal.protein_g = meal.protein_g * factor
-        meal.fat_g = meal.fat_g * factor
-        meal.carbs_g = meal.carbs_g * factor
-        meal.alcohol_g = meal.alcohol_g * factor
+        k = Decimal(str(factor))
+        meal.kcal_min = int(Decimal(str(meal.kcal_min)) * k)
+        meal.kcal_max = int(Decimal(str(meal.kcal_max)) * k)
+        meal.protein_g = (meal.protein_g or Decimal(0)) * k
+        meal.fat_g = (meal.fat_g or Decimal(0)) * k
+        meal.carbs_g = (meal.carbs_g or Decimal(0)) * k
+        meal.alcohol_g = (meal.alcohol_g or Decimal(0)) * k
         meal.status = "corrected"
         await self._refresh_rollup(user_id)
 
@@ -196,12 +197,15 @@ class Repository:
     async def _day_meals(self, user: User, day: date) -> list[Meal]:
         start, end = self._local_bounds(user, day)
         result = await self.session.execute(
-            select(Meal).where(
+            select(Meal)
+            .options(selectinload(Meal.items))
+            .where(
                 Meal.user_id == user.id,
                 Meal.status != "deleted",
                 Meal.eaten_at >= start,
                 Meal.eaten_at < end,
-            ).order_by(Meal.eaten_at)
+            )
+            .order_by(Meal.eaten_at)
         )
         return list(result.scalars().all())
 

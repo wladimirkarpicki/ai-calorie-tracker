@@ -41,7 +41,7 @@ class User(Base):
 class Meal(Base):
     __tablename__ = "meals"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     eaten_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     meal_type: Mapped[str] = mapped_column(String(16))
@@ -67,7 +67,7 @@ class Meal(Base):
 class MealItem(Base):
     __tablename__ = "meal_items"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     meal_id: Mapped[int] = mapped_column(ForeignKey("meals.id", ondelete="CASCADE"))
     name_raw: Mapped[str] = mapped_column(String(160))
     name_matched: Mapped[str | None] = mapped_column(String(160))
@@ -100,7 +100,7 @@ class DailyRollup(Base):
 class FoodRef(Base):
     __tablename__ = "food_ref"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     source: Mapped[str] = mapped_column(String(16))         # perekus|off|usda|custom
     external_id: Mapped[str] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(String(200))

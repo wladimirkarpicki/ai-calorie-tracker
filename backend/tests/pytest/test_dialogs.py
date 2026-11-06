@@ -1,11 +1,8 @@
-"""Диалоговые тесты бота (aiogram 3.x, MockedBot).
+"""Диалоговые тесты бота (aiogram 3.31): онбординг, фото, лимит, меню.
 
-Покрывают US-1 (частично), US-7, US-3 (callbacks) из docs/04.
-Запуск: pytest в CI (aiogram в зависимостях), локально без aiogram
-папка tests/pytest не запускается.
-
-Паттерн из документации aiogram: MockedBot фиксирует исходящие
-сообщения, feed_update возвращает результат хендлера.
+MockedBot убрали из aiogram 3.31, поэтому тесты идут через StubBot:
+подкласс Bot с перекрытым __call__, который фиксирует исходящие
+методы и возвращает объекты-заглушки. Запуск: pytest в CI.
 """
 
 from __future__ import annotations
@@ -13,9 +10,9 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 
 import pytest
-from aiogram import Dispatcher
+from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.test_utils.mocked_bot import MockedBot
+from aiogram.methods.base import TelegramMethod
 from aiogram.types import CallbackQuery, Chat, Message, Update, User
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 
@@ -25,14 +22,53 @@ from calsnap.core.digest import parse_digest
 from calsnap.db.models import Base
 from calsnap.db.repository import Repository
 
-SETTINGS = Settings(
-    bot_token="123:TEST",
-    openrouter_api_key="sk-or-test",
-    database_url="sqlite+aiosqlite:///:memory:",
-    redis_url="redis://localhost:6379/0",
-)
-
 USER_ID = 42
+
+
+class StubBot(Bot):
+    """Bot, который не обращается к сети: фиксирует вызовы методов."""
+
+    def __init__(self) -> None:
+        super().__init__(token="123456:AAHfakeTokenForTests")
+        self.calls: list[BotMethod] = []
+
+    async def __call__(self, method: BotMethod, timeout=None):
+        self.calls.append(method)
+        method_name = type(method).__name__
+        if method_name == "SendInvoice":
+            return None
+        if method_name == "AnswerPreCheckoutQuery":
+            return True
+        chat_id = getattr(method, "chat_id", USER_ID)
+        return Message.model_construct(
+            message_id=1,
+            date=0,
+            chat=Chat(id=chat_id, type="private"),
+            from_user=User(id=USER_ID, is_bot=True, first_name="bot"),
+            text=getattr(method, "text", None),
+        )
+
+    async def send_chat_action(self, chat_id, action, **kwargs):
+        self.calls.append(type("SendChatActionStub", (), {})())
+        return True
+
+    async def get_file(self, file_id, **kwargs):
+        from aiogram.types import File
+
+        return File.model_construct(file_id=file_id,
+                                    file_unique_id="u",
+                                    file_path="photos/x.jpg")
+
+    async def download_file(self, file_path, destination=None, **kwargs):
+        return None
+
+    def last_texts(self) -> list[str]:
+        texts = []
+        for call in self.calls:
+            text = getattr(call, "text", None)
+            if text:
+                texts.append(text)
+        return texts
 
 
 class FakeQueue:
@@ -43,57 +79,28 @@ class FakeQueue:
         self.jobs.append({"name": name, **kwargs})
 
 
-def make_user(uid: int) -> User:
-    return User(id=uid, is_bot=False, first_name="Test")
-
-
-def make_message(uid: int, text: str | None = None,
-                 photo=None) -> Message:
-    return Message(
+def make_message(uid: int = USER_ID, text: str | None = None,
+                 photo=None, voice=None) -> Message:
+    return Message.model_construct(
         message_id=1, date=0, chat=Chat(id=uid, type="private"),
-        from_user=make_user(uid), text=text, photo=photo,
+        from_user=User(id=uid, is_bot=False, first_name="Test"),
+        text=text, photo=photo, voice=voice,
     )
 
 
-def message_update(text: str | None = None, uid: int = USER_ID) -> Update:
-    return Update(update_id=1, message=make_message(uid, text))
-
-
-def photo_update(uid: int = USER_ID) -> Update:
+def photo_sizes():
     from aiogram.types import PhotoSize
 
-    sizes = [
-        PhotoSize(file_id="file_id_small", file_unique_id="u1",
-                  width=90, height=90),
-        PhotoSize(file_id="file_id_large", file_unique_id="u2",
-                  width=1280, height=960),
+    return [
+        PhotoSize.model_construct(file_id="small", file_unique_id="u1",
+                                  width=90, height=90),
+        PhotoSize.model_construct(file_id="large", file_unique_id="u2",
+                                  width=1280, height=960),
     ]
-    return Update(update_id=2, message=make_message(uid, photo=sizes))
-
-
-def callback_update(data: str, uid: int = USER_ID) -> Update:
-    cb = CallbackQuery(id="1", from_user=make_user(uid), chat_instance="1",
-                       data=data, message=make_message(uid, "card"))
-    return Update(update_id=3, callback_query=cb)
-
-
-GOOD_DIGEST = {
-    "dish": "Плов с курицей",
-    "total_grams": 320,
-    "confidence": 0.72,
-    "items": [
-        {"name": "рис отварной", "grams": 180, "confidence": 0.8},
-        {"name": "курица", "grams": 90, "confidence": 0.7},
-    ],
-    "alcohol_grams": 0,
-    "range_pct": 15,
-}
 
 
 @pytest.fixture()
 async def stack():
-    from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
-
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -106,68 +113,105 @@ async def stack():
             yield repo
             await session.commit()
 
+    settings = Settings(bot_token="123456:AAHfake", openrouter_api_key="k",
+                        database_url="sqlite+aiosqlite:///:memory:",
+                        redis_url="redis://localhost:6379/0")
     dp = Dispatcher(storage=MemoryStorage())
     queue = FakeQueue()
-    dp.include_router(build_router(SETTINGS, queue, repo_factory))
+    dp.include_router(build_router(settings, queue, repo_factory))
     yield dp, queue, repo_factory
     await engine.dispose()
 
 
-async def fill_meals(repo_factory, count: int = 5) -> None:
-    digest = parse_digest(GOOD_DIGEST)
-    async with repo_factory() as repo:
-        for _ in range(count):
-            await repo.save_meal_from_digest(USER_ID, digest, "test:free")
-
-
 @pytest.mark.asyncio
-async def test_start(stack):
+async def test_start_sends_onboarding(stack):
     dp, _, _ = stack
-    bot = MockedBot()
-    result = await dp.feed_update(bot, message_update("/start"))
-    assert result is not None
-    assert "Пришли фото еды" in result.message.text
+    bot = StubBot()
+    await dp.feed_update(bot, Update(update_id=1, message=make_message("/start")))
+    texts = bot.last_texts()
+    assert any("Пришли фото еды" in text for text in texts)
 
 
 @pytest.mark.asyncio
 async def test_photo_enqueues_job(stack):
     dp, queue, _ = stack
-    bot = MockedBot()
-    await dp.feed_update(bot, message_update("/start"))
-    await dp.feed_update(bot, photo_update())
+    bot = StubBot()
+    await dp.feed_update(bot, Update(update_id=1,
+                                     message=make_message("/start")))
+    await dp.feed_update(bot, Update(update_id=2, message=make_message(
+        photo=photo_sizes())))
     assert len(queue.jobs) == 1
-    job = queue.jobs[0]
-    assert job["name"] == "analyze_photo"
-    assert job["file_id"] == "file_id_large"
+    assert queue.jobs[0]["name"] == "analyze_photo"
+    assert queue.jobs[0]["file_id"] == "large"
 
 
 @pytest.mark.asyncio
 async def test_limit_shows_paywall(stack):
     dp, _, repo_factory = stack
-    await fill_meals(repo_factory, 5)
-    bot = MockedBot()
-    result = await dp.feed_update(bot, photo_update())
-    assert "лимит" in result.message.text.lower()
-    assert "199" in result.message.text
+    digest = parse_digest({
+        "dish": "Плов", "total_grams": 320, "confidence": 0.7,
+        "items": [{"name": "рис", "grams": 180, "confidence": 0.8}],
+        "range_pct": 15,
+    })
+    async with repo_factory() as repo:
+        for _ in range(5):
+            await repo.save_meal_from_digest(USER_ID, digest, "test:free")
+        await repo.session.commit()
+    bot = StubBot()
+    await dp.feed_update(bot, Update(update_id=3, message=make_message(
+        photo=photo_sizes())))
+    texts = " ".join(bot.last_texts())
+    assert "лимит" in texts.lower()
+    assert "199" in texts
 
 
 @pytest.mark.asyncio
 async def test_today_command_renders_summary(stack):
     dp, _, repo_factory = stack
-    await fill_meals(repo_factory, 2)
-    bot = MockedBot()
-    result = await dp.feed_update(bot, message_update("Сегодня"))
-    assert "Съедено" in result.message.text
+    digest = parse_digest({
+        "dish": "Омлет", "total_grams": 200, "confidence": 0.8,
+        "items": [{"name": "омлет", "grams": 200, "confidence": 0.8}],
+        "range_pct": 10,
+    })
+    async with repo_factory() as repo:
+        await repo.save_meal_from_digest(USER_ID, digest, "test:free")
+        await repo.session.commit()
+    bot = StubBot()
+    await dp.feed_update(bot, Update(update_id=4,
+                                     message=make_message("Сегодня")))
+    assert any("Съедено" in text for text in bot.last_texts())
 
 
 @pytest.mark.asyncio
 async def test_meal_half_scales(stack):
     dp, _, repo_factory = stack
-    await fill_meals(repo_factory, 1)
-    bot = MockedBot()
+    digest = parse_digest({
+        "dish": "Плов", "total_grams": 320, "confidence": 0.7,
+        "items": [{"name": "рис", "grams": 180, "confidence": 0.8}],
+        "range_pct": 15,
+    })
     async with repo_factory() as repo:
-        before_eaten = (await repo.today_payload(USER_ID, "ru"))["eaten"]
-    await dp.feed_update(bot, callback_update("meal:half"))
+        await repo.save_meal_from_digest(USER_ID, digest, "test:free")
+        await repo.session.commit()
+        before = (await repo.today_payload(USER_ID, "ru"))["eaten"]
+    bot = StubBot()
+    await dp.feed_update(bot, Update(update_id=5, callback_query=CallbackQuery.model_construct(
+        id="1", from_user=User(id=USER_ID, is_bot=False, first_name="T"),
+        chat_instance="1", data="meal:half",
+        message=make_message("card"))))
     async with repo_factory() as repo:
-        after_eaten = (await repo.today_payload(USER_ID, "ru"))["eaten"]
-    assert after_eaten < before_eaten
+        after = (await repo.today_payload(USER_ID, "ru"))["eaten"]
+    assert after < before
+
+
+@pytest.mark.asyncio
+async def test_voice_enqueues_job(stack):
+    dp, queue, _ = stack
+    bot = StubBot()
+    from aiogram.types import Voice
+
+    await dp.feed_update(bot, Update(update_id=6, message=make_message(
+        voice=Voice.model_construct(file_id="voice1", file_unique_id="v1",
+                                    duration=12))))
+    assert len(queue.jobs) == 1
+    assert queue.jobs[0]["name"] == "analyze_voice"

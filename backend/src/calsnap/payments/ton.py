@@ -24,6 +24,7 @@ from __future__ import annotations
 import time
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from calsnap.payments.base import (
     Invoice,
@@ -91,7 +92,7 @@ class TonConnectRail:
             wallet_address=self.jetton_wallet_of(self.receiving_wallet),
             amount_usd=usd,
             amount_units=usd_to_units(usd),
-            expires_at=int(time.time()) + INVOICE_TTL_SECONDS,
+            expires_at=datetime.fromtimestamp(int(time.time()) + INVOICE_TTL_SECONDS, UTC),
         )
         return Invoice(
             rail=self.kind,

@@ -19,6 +19,8 @@ MASTER = "EQMasterUSDT"
 
 def make_invoice(memo: str = "uuid-1",
                  units: int = usd_to_units("2.99")) -> TonInvoice:
+    from datetime import UTC, datetime
+
     return TonInvoice(
         reference="p1-abc",
         memo=memo,
@@ -26,7 +28,7 @@ def make_invoice(memo: str = "uuid-1",
         wallet_address="EQJettonWallet",
         amount_usd="2.99",
         amount_units=units,
-        expires_at=0,
+        expires_at=datetime.now(UTC),
     )
 
 

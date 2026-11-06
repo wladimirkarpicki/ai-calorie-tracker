@@ -26,10 +26,7 @@ class Settings:
     pro_year_price_usd: str = "19.99"
     use_webhook: bool = False
     webhook_base_url: str = ""
-    vision_chain: tuple[str, ...] = (
-        "google/gemini-2.5-flash-lite",
-        "openai/gpt-4o-mini",
-    )
+    vision_chain: tuple[str, ...] = ("stealth/crouton-alpha",)
 
 
 def load_settings() -> Settings:

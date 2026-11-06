@@ -74,8 +74,14 @@ def parse_text_meal(text: str, lang: str = "ru",
         if not content:
             last_error = "empty body"
             continue
+        from calsnap.vision.chain import _extract_json_text
+
+        json_text = _extract_json_text(str(content))
+        if json_text is None:
+            last_error = "no json in content"
+            continue
         try:
-            digest = parse_digest(json.loads(str(content)))
+            digest = parse_digest(json.loads(json_text))
             return digest
         except DigestError as exc:
             last_error = exc.code
