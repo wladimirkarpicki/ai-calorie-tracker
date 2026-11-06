@@ -23,9 +23,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from calsnap.db.models import Payment
 from calsnap.db.repository import Repository
-from calsnap.payments.cryptomus import CryptomusError
-from calsnap.payments.cryptomus import CryptomusRail as CryptomusRail  # noqa: F401  (re-export для тестов)
+from calsnap.payments import cryptomus
 from calsnap.payments.service import PaymentService, default_service
+
+# re-export для тестов (monkeypatch патчит reconcile.CryptomusRail)
+CryptomusError = cryptomus.CryptomusError
+CryptomusRail = cryptomus.CryptomusRail
 
 logger = logging.getLogger(__name__)
 
