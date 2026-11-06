@@ -1,9 +1,7 @@
 name: cd-prod
 
-# Прод: запуск ТОЛЬКО вручную (workflow_dispatch), чтобы деплой
-# не случался автоматически по мержу. Дополнительно environment
-# production на GitHub (аппрув через UI настраивается вручную,
-# API deployment-protection-rules для репозитория вернул 404).
+# Прод: деплой ТОЛЬКО вручную через workflow_dispatch с confirm=PROD.
+# Не запускается по push в main (чтобы случайный мердж не ушёл в прод).
 
 on:
   workflow_dispatch:
@@ -51,7 +49,7 @@ jobs:
   deploy-prod:
     needs: build-and-push
     runs-on: ubuntu-latest
-    environment: production   # ручной approve в настройках GitHub
+    environment: production
     steps:
       - uses: actions/checkout@v4
       - name: Deploy to production

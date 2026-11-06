@@ -33,9 +33,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Emoji and dash ban
-        run: python3 ~/.dsh/scripts/check_no_emoji.py backend/src backend/tests backend/prompts miniapp/src
+        run: python3 tools/gates/check_no_emoji.py backend/src backend/tests backend/prompts miniapp/src
       - name: Hardcode ban (miniapp)
-        run: python3 ~/.dsh/scripts/lint_hardcodes.py miniapp/src
+        run: python3 tools/gates/lint_hardcodes.py miniapp/src
 
   miniapp-build:
     runs-on: ubuntu-latest
