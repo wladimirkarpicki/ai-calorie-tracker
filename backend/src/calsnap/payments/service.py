@@ -81,13 +81,25 @@ class PaymentService:
 
 
 def default_service(repo: Repository) -> PaymentService:
-    """Стандартный набор: stars (внутри Telegram) + cryptomus (крипто).
+    """Стандартный набор рейлов.
 
-    Cryptomus подключается только если заданы ключи: без ключей рейл
-    не регистрируется, чтобы не падать на создании инвойса.
+    - stars: единственный бесспорный рейл для digital внутри Telegram
+      (ToS 6.2);
+    - ton: TON Connect USDT для международной аудитории (согласие с
+      разделом 7, никакого контрагента). Включается только при заданном
+      TON_RECEIVING_WALLET, после юридической оценки (docs/17);
+    - cryptomus оставлен за флагом с предупреждением: Великобритания
+      ввела санкции против провайдера 08.10.2026 (docs/17), по умолчанию
+      НЕ подключается.
     """
     rails: dict[str, PaymentRail] = {"stars": StarsRail()}
-    if os.getenv("CRYPTOMUS_API_KEY") and os.getenv("CRYPTOMUS_MERCHANT_ID"):
+    if os.getenv("TON_RECEIVING_WALLET"):
+        from calsnap.payments.ton import TonConnectRail
+
+        rails["ton"] = TonConnectRail(
+            receiving_wallet=os.environ["TON_RECEIVING_WALLET"])
+    if os.getenv("CRYPTOMUS_ENABLE", "").lower() in ("1", "true", "yes"):
         from calsnap.payments.cryptomus import CryptomusRail
+
         rails["crypto"] = CryptomusRail()
     return PaymentService(repo, rails)

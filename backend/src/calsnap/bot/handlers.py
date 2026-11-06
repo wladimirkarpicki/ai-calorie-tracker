@@ -129,6 +129,33 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
             lang=lang,
         )
 
+    @router.message(F.voice)
+    async def handle_voice(message: Message) -> None:
+        user_id = message.from_user.id
+        async with repo_factory() as repo:
+            quota = await repo.quota_of(user_id)
+            lang = repo.lang_of(user_id)
+        if is_exhausted(quota):
+            await message.answer(
+                i18n.fmt(lang, "limit_reached", limit=settings.free_daily_limit),
+                reply_markup=paywall_keyboard(lang),
+            )
+            return
+        voice = message.voice
+        await message.bot.send_chat_action(message.chat.id, ChatAction.RECORD_VOICE)
+        progress_msg = await message.answer(
+            "Расшифровываю голос и считаю калории."
+            if lang == "ru" else
+            "Transcribing the voice and counting calories.")
+        await queue.enqueue_job(
+            "analyze_voice",
+            user_id=user_id,
+            chat_id=message.chat.id,
+            message_id=progress_msg.message_id,
+            file_id=voice.file_id,
+            lang=lang,
+        )
+
     @router.message(Command("menu"))
     @router.message(F.text.in_(i18n_texts(("menu_today",))))
     async def cmd_today(message: Message) -> None:
