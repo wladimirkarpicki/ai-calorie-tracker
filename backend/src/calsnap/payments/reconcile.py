@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from calsnap.db.models import Payment
 from calsnap.db.repository import Repository
+from calsnap.payments.cryptomus import CryptomusError, CryptomusRail
 from calsnap.payments.service import PaymentService, default_service
 from calsnap.payments.stars import StarsRail
 
@@ -67,7 +68,6 @@ async def _reconcile_cryptomus(service: PaymentService, payment: Payment) -> str
     rail = service.rails.get("crypto")
     if rail is None:
         return "skipped"
-    from calsnap.payments.cryptomus import CryptomusError
 
     try:
         response = rail.fetch_payment_details(payment.id)
@@ -85,7 +85,11 @@ async def _reconcile_cryptomus(service: PaymentService, payment: Payment) -> str
 
 
 async def reconcile_once(factory: async_sessionmaker) -> dict:
-    """Один проход сверки. Возвращает статистику."""
+    """Один проход сверки. Возвращает статистику.
+
+    Сессия коммитится в конце: иначе выданые Pro и статусы потеряются
+    при закрытии сессии (проверено тестом и в проде).
+    """
     stats = ReconciliationReport()
     async with factory() as session:
         threshold = datetime.now(UTC) - timedelta(seconds=RECONCILE_AFTER_SECONDS)
@@ -107,7 +111,6 @@ async def reconcile_once(factory: async_sessionmaker) -> dict:
                     stats = replace(stats, pending=stats.pending + 1)
                 elif outcome == "wrong_amount":
                     payment.status = "failed"
-                    await session.flush()
                     stats = replace(stats, failed=stats.failed + 1)
                 else:
                     stats = replace(stats, skipped=stats.skipped + 1)
@@ -119,6 +122,7 @@ async def reconcile_once(factory: async_sessionmaker) -> dict:
                 stats = replace(stats, failed=stats.failed + 1)
             else:
                 stats = replace(stats, skipped=stats.skipped + 1)
+        await session.commit()
     return stats.as_dict()
 
 

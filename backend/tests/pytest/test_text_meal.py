@@ -7,6 +7,7 @@ import json
 import pytest
 
 from calsnap.core.digest import DigestError
+from calsnap.vision.chain import MVP_FREE_CHAIN, VisionUnavailableError
 from calsnap.vision.text import parse_text_meal
 
 GOOD_JSON = {
@@ -63,13 +64,18 @@ def test_text_empty_rejected():
 
 
 def test_text_chain_fallback():
+    """Одна модель в цепочке: ответ без JSON -> ошибка без падения."""
+    from calsnap.vision.chain import MVP_FREE_CHAIN
+
     client = FakeClient([
-        FakeResponse(429, {"error": "rate"}),
         text_response("not a json"),
-        text_response(json.dumps(GOOD_JSON, ensure_ascii=False)),
     ])
-    digest = parse_text_meal("омлет", "ru", client=client, api_key="k")
-    assert digest.dish == "плов и салат"
+    try:
+        parse_text_meal("омлет", "ru",
+                        chain=(MVP_FREE_CHAIN[0],), client=client, api_key="k")
+        raise AssertionError("expected VisionUnavailableError")
+    except VisionUnavailableError:
+        pass
 
 
 def test_text_english_system():

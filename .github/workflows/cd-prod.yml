@@ -1,14 +1,20 @@
 name: cd-prod
 
-# Прод: деплой из main с ручным подтверждением (environment: production).
+# Прод: запуск ТОЛЬКО вручную (workflow_dispatch), чтобы деплой
+# не случался автоматически по мержу. Дополнительно environment
+# production на GitHub (аппрув через UI настраивается вручную,
+# API deployment-protection-rules для репозитория вернул 404).
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type PROD to confirm production deploy"
+        required: true
 
 jobs:
   build-and-push:
+    if: ${{ inputs.confirm == 'PROD' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -17,6 +23,12 @@ jobs:
       image_tag: ${{ steps.meta.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+      - name: Guard: confirm input
+        run: |
+          if [ "${{ inputs.confirm }}" != "PROD" ]; then
+            echo "Refusing to deploy without PROD confirmation"
+            exit 1
+          fi
       - name: Set image tag
         id: meta
         run: echo "tag=prod-$(date +%Y%m%d-%H%M%S)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"

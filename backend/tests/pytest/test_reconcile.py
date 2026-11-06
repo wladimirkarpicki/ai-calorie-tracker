@@ -11,6 +11,8 @@ from calsnap.db.models import Base, Payment
 from calsnap.db.repository import Repository
 from calsnap.payments import reconcile
 from calsnap.payments.base import PlanKind
+from calsnap.payments.cryptomus import CryptomusRail
+from calsnap.payments.service import PaymentService
 
 
 class FakeRail:
@@ -42,19 +44,15 @@ async def stack(monkeypatch):
 @pytest.mark.asyncio
 async def test_reconcile_grants_pro_once(stack, monkeypatch):
     repo, factory, _ = stack
-    calls = {"n": 0}
 
-    def fake_details(ref: str) -> dict:
-        calls["n"] += 1
+    def fake_fetch_details(self, ref: str) -> dict:
         return make_response("paid", True, ref)
 
-    monkeypatch.setattr(reconcile, "fetch_payment_details", fake_details)
-    monkeypatch.setattr(reconcile.CryptomusRail, "__init__",
-                        lambda self, **kw: None)
-    monkeypatch.setattr(reconcile.CryptomusRail, "payment_api_key", "k",
-                        raising=False)
-    monkeypatch.setattr(reconcile.CryptomusRail, "payment_api_key", "k",
-                        raising=False)
+    monkeypatch.setattr(reconcile.CryptomusRail, "fetch_payment_details",
+                        fake_fetch_details)
+    monkeypatch.setattr(
+        reconcile, "default_service",
+        lambda repo: PaymentService(repo, {"crypto": CryptomusRail()}))
 
     stats = await reconcile.reconcile_once(factory)
     assert stats["checked"] == 1

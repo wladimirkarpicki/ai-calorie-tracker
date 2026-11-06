@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import pytest
 
 from calsnap.payments.base import PaymentStatus, PlanKind
@@ -34,7 +36,7 @@ async def test_invoice_creation(rail):
                                         "CalSnap Pro month")
     assert invoice.rail.value == "ton"
     assert invoice.amount.currency == "USD"
-    assert invoice.amount.major == 2.99
+    assert invoice.amount.major == Decimal("2.99")
     assert invoice.deep_link.startswith("ton://transfer/EQJettonWalletOfReceiving")
     assert f"amount={TON_JETTON_TRANSFER_GAS}" in invoice.deep_link
     assert invoice.reference == "p1-abc"

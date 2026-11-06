@@ -33,7 +33,7 @@ async def repo():
 async def test_advice_empty_day(repo):
     await repo.set_profile(31, sex="male", age=30, height_cm=180,
                            weight_kg=80, activity="sedentary",
-                           goal="weight_loss")
+                           goal="weight_loss", birth_year=1996)
     payload = await repo.advice_payload(31, "ru")
     codes = [a["code"] for a in payload["advice"]]
     assert "empty_day" in codes
@@ -42,12 +42,12 @@ async def test_advice_empty_day(repo):
 @pytest.mark.asyncio
 async def test_advice_after_meal(repo):
     await repo.set_profile(32, sex="female", age=35, height_cm=165,
-                           weight_kg=65, activity="light", goal="maintain")
+                           weight_kg=65, activity="light",
+                           goal="maintain", birth_year=1991)
     await repo.save_meal_from_digest(32, parse_digest(GOOD_DIGEST), "t:free")
     payload = await repo.advice_payload(32, "ru")
     assert payload["eaten"] > 0
     assert payload["norm"] == 1850
     assert payload["advice"]
-    # английская версия отдаётся отдельным полем
     payload_en = await repo.advice_payload(32, "en")
     assert payload_en["advice"][0]["text"] != payload["advice"][0]["text"]

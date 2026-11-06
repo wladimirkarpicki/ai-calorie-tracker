@@ -21,21 +21,22 @@ from calsnap.core.digest import Digest, DigestError, parse_digest
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
-# Боевая цепочка (факты проверены на реальном API 06.11.2026, docs/15):
+# Боевая vision-цепочка (факты с реального API 06.11.2026, docs/15):
 #
-# Free reasoning-модели (nemotron-3.5-super-vl:free, dots-3-note-
-# preview:free, nemotron-3-nano-omni:free, gemma-4:free) НЕ пригодны:
-# тратят весь бюджет токенов на reasoning и отдают content: null при
-# finish=length, либо 429. Единственная бесплатная модель, которая
-# отдаёт JSON, - stealth/crouton-alpha (но политика обучения не
-# опубликована, юридический риск для фото пользователей).
+# Решение заказщика: ТОЛЬКО бесплатные модели. Primary провайдер -
+# Google AI Studio free tier (gemini-3.5-flash-lite, проверено: 6.0 с,
+# валидный дигест). Цепочка фолбэков в worker: lite -> 3.8-flash ->
+# flash-lite-latest.
 #
-# Решение заказщика 06.11.2026: по умолчанию ТОЛЬКО бесплатные
-# (stealth), платный фолбэк включается явным флагом
-# VISION_PAID_FALLBACK=1 после согласования. Замеры платных:
-# gemini-2.5-flash-lite: 2.0 с, 619 prompt tokens, валидный дигест,
-# около $0,0003/запрос (около $0,04/мес на активного); gpt-4o-mini:
-# 5.5 с, 25 846 prompt tokens (дорого).
+# Этот модуль (OpenRouter chain) оставлен как аварийный контур за
+# флагом VISION_PROVIDER=openrouter. Факты про OpenRouter:
+# - free reasoning-модели (nemotron, dots, nemotron-nano) не отдают
+#   JSON: content null при finish=length;
+# - stealth/crouton-alpha отдаёт JSON НЕ нашей схемы;
+# - gemma-4:free - 429;
+# - платные gemini-2.5-flash-lite ($0,0003/запрос) и gpt-4o-mini
+#   работают, но платные противоречат договорённости "только
+#   бесплатные".
 DEFAULT_CHAIN = (
     "stealth/crouton-alpha",
 )
@@ -46,15 +47,6 @@ PAID_FALLBACK_CHAIN = (
 )
 
 MVP_FREE_CHAIN = DEFAULT_CHAIN
-
-
-def vision_chain() -> tuple[str, ...]:
-    """Цепочка с учётом флага VISION_PAID_FALLBACK (по умолчанию off)."""
-    import os
-
-    if os.getenv("VISION_PAID_FALLBACK", "").lower() in ("1", "true", "yes"):
-        return DEFAULT_CHAIN + PAID_FALLBACK_CHAIN
-    return DEFAULT_CHAIN
 
 
 class HttpResponse(Protocol):

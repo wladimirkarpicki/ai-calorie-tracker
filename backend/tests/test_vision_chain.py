@@ -14,6 +14,8 @@ from calsnap.vision.chain import (  # noqa: E402
     build_payload,
     data_url,
 )
+
+TEST_CHAIN = (MVP_FREE_CHAIN[0], 'test/model-two')
 from calsnap.vision.prompt import load_examples, load_system_prompt  # noqa: E402
 
 GOOD_JSON = {
@@ -125,41 +127,46 @@ class ChainTests(unittest.TestCase):
             FakeResponse(429, {"error": "too many requests"}),
             text_response(json.dumps(GOOD_JSON, ensure_ascii=False)),
         ])
-        result = analyze_image(self.image, self.system, client, "key")
-        self.assertEqual(result.model, MVP_FREE_CHAIN[1])
-        self.assertEqual(client.calls, [MVP_FREE_CHAIN[0], MVP_FREE_CHAIN[1]])
+        result = analyze_image(self.image, self.system, client, "key",
+                               chain=TEST_CHAIN)
+        self.assertEqual(result.model, TEST_CHAIN[1])
+        self.assertEqual(client.calls, [TEST_CHAIN[0], TEST_CHAIN[1]])
 
     def test_http200_with_error_in_body(self):
         client = FakeClient([
             FakeResponse(200, {"error": {"message": "rate limited"}}),
             text_response(json.dumps(GOOD_JSON, ensure_ascii=False)),
         ])
-        result = analyze_image(self.image, self.system, client, "key")
-        self.assertEqual(result.model, MVP_FREE_CHAIN[1])
+        result = analyze_image(self.image, self.system, client, "key",
+                               chain=TEST_CHAIN)
+        self.assertEqual(result.model, TEST_CHAIN[1])
 
     def test_invalid_json_then_success(self):
         client = FakeClient([
             text_response("not a json at all"),
             text_response(json.dumps(GOOD_JSON, ensure_ascii=False)),
         ])
-        result = analyze_image(self.image, self.system, client, "key")
-        self.assertEqual(result.model, MVP_FREE_CHAIN[1])
+        result = analyze_image(self.image, self.system, client, "key",
+                               chain=TEST_CHAIN)
+        self.assertEqual(result.model, TEST_CHAIN[1])
 
     def test_invalid_digest_then_success(self):
         client = FakeClient([
             text_response(json.dumps({"dish": "нет граммов"})),
             text_response(json.dumps(GOOD_JSON, ensure_ascii=False)),
         ])
-        result = analyze_image(self.image, self.system, client, "key")
-        self.assertEqual(result.model, MVP_FREE_CHAIN[1])
+        result = analyze_image(self.image, self.system, client, "key",
+                               chain=TEST_CHAIN)
+        self.assertEqual(result.model, TEST_CHAIN[1])
 
     def test_empty_body_then_success(self):
         client = FakeClient([
             text_response("   "),
             text_response(json.dumps(GOOD_JSON, ensure_ascii=False)),
         ])
-        result = analyze_image(self.image, self.system, client, "key")
-        self.assertEqual(result.model, MVP_FREE_CHAIN[1])
+        result = analyze_image(self.image, self.system, client, "key",
+                               chain=TEST_CHAIN)
+        self.assertEqual(result.model, TEST_CHAIN[1])
 
     def test_all_models_fail(self):
         client = FakeClient([
@@ -167,7 +174,8 @@ class ChainTests(unittest.TestCase):
             FakeResponse(429, {"error": "2"}),
         ])
         with self.assertRaises(VisionUnavailableError) as ctx:
-            analyze_image(self.image, self.system, client, "key")
+            analyze_image(self.image, self.system, client, "key",
+                          chain=TEST_CHAIN)
         self.assertEqual(len(ctx.exception.attempts), 2)
 
 

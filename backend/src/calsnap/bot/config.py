@@ -16,8 +16,12 @@ def _bool(name: str, default: bool = False) -> bool:
 class Settings:
     bot_token: str
     openrouter_api_key: str
-    database_url: str
-    redis_url: str
+    google_ai_studio_key: str = ""
+    vision_provider: str = "google"
+    google_vision_model: str = "gemini-3.5-flash-lite"
+    nvidia_api_key: str = ""
+    database_url: str = ""
+    redis_url: str = ""
     default_lang: str = "ru"
     free_daily_limit: int = 5
     pro_month_price_rub: int = 199
@@ -39,6 +43,10 @@ def load_settings() -> Settings:
     return Settings(
         bot_token=token,
         openrouter_api_key=api_key,
+        google_ai_studio_key=os.getenv("GOOGLE_AI_STUDIO_KEY", ""),
+        vision_provider=os.getenv("VISION_PROVIDER", "google"),
+        google_vision_model=os.getenv("GOOGLE_MODEL", "gemini-3.5-flash-lite"),
+        nvidia_api_key=os.getenv("NVIDIA_API_KEY", ""),
         database_url=os.getenv("DATABASE_URL", "postgresql+asyncpg://calsnap:calsnap@db:5432/calsnap"),
         redis_url=os.getenv("REDIS_URL", "redis://redis:6379/0"),
         default_lang=os.getenv("DEFAULT_LANG", "ru"),

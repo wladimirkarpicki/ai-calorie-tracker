@@ -8,6 +8,7 @@ MockedBot убрали из aiogram 3.31, поэтому тесты идут ч�
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 import pytest
 from aiogram import Bot, Dispatcher
@@ -42,7 +43,7 @@ class StubBot(Bot):
         chat_id = getattr(method, "chat_id", USER_ID)
         return Message.model_construct(
             message_id=1,
-            date=0,
+            date=datetime.now(UTC),
             chat=Chat(id=chat_id, type="private"),
             from_user=User(id=USER_ID, is_bot=True, first_name="bot"),
             text=getattr(method, "text", None),
@@ -82,7 +83,8 @@ class FakeQueue:
 def make_message(uid: int = USER_ID, text: str | None = None,
                  photo=None, voice=None) -> Message:
     return Message.model_construct(
-        message_id=1, date=0, chat=Chat(id=uid, type="private"),
+        message_id=1, date=datetime.now(UTC),
+        chat=Chat(id=uid, type="private"),
         from_user=User(id=uid, is_bot=False, first_name="Test"),
         text=text, photo=photo, voice=voice,
     )
@@ -127,7 +129,8 @@ async def stack():
 async def test_start_sends_onboarding(stack):
     dp, _, _ = stack
     bot = StubBot()
-    await dp.feed_update(bot, Update(update_id=1, message=make_message("/start")))
+    await dp.feed_update(bot, Update(update_id=1,
+                                     message=make_message(text="/start")))
     texts = bot.last_texts()
     assert any("Пришли фото еды" in text for text in texts)
 
@@ -137,7 +140,7 @@ async def test_photo_enqueues_job(stack):
     dp, queue, _ = stack
     bot = StubBot()
     await dp.feed_update(bot, Update(update_id=1,
-                                     message=make_message("/start")))
+                                     message=make_message(text="/start")))
     await dp.feed_update(bot, Update(update_id=2, message=make_message(
         photo=photo_sizes())))
     assert len(queue.jobs) == 1
@@ -178,7 +181,7 @@ async def test_today_command_renders_summary(stack):
         await repo.session.commit()
     bot = StubBot()
     await dp.feed_update(bot, Update(update_id=4,
-                                     message=make_message("Сегодня")))
+                                     message=make_message(text="Сегодня")))
     assert any("Съедено" in text for text in bot.last_texts())
 
 
@@ -198,7 +201,7 @@ async def test_meal_half_scales(stack):
     await dp.feed_update(bot, Update(update_id=5, callback_query=CallbackQuery.model_construct(
         id="1", from_user=User(id=USER_ID, is_bot=False, first_name="T"),
         chat_instance="1", data="meal:half",
-        message=make_message("card"))))
+        message=make_message(text="card"))))
     async with repo_factory() as repo:
         after = (await repo.today_payload(USER_ID, "ru"))["eaten"]
     assert after < before

@@ -45,6 +45,56 @@ def lang_text(lang: str, key: str) -> str:
     return i18n.t(lang, key)
 
 
+async def _analyze_with_fallback(image_bytes: bytes, system_prompt: str,
+                                 settings, http_client):
+    """Бесплатный провайдер Google AI Studio с цепочкой моделей.
+
+    Цепочка: gemini-3.5-flash-lite -> gemini-3.8-flash ->
+    gemini-flash-lite-latest (все из бесплатного тира). Каждая
+    переживает 503/429 на пике. OpenRouter НЕ используется: бесплатных
+    пригодных моделей там нет, платные противоречат договорённости
+    (docs/15). Код цепочки OpenRouter остаётся за флагом
+    VISION_PROVIDER=openrouter на случай аварий.
+    """
+    from calsnap.core.digest import DigestError
+    from calsnap.vision.chain import (
+        VisionResult,
+        VisionUnavailableError,
+        analyze_image,
+    )
+    from calsnap.vision.google import GoogleVisionClient, GoogleVisionError
+
+    primary = getattr(settings, "vision_provider", "google")
+    if primary == "openrouter":
+        return analyze_image(
+            image_bytes=image_bytes,
+            system_prompt=system_prompt,
+            client=http_client,
+            api_key=settings.openrouter_api_key,
+            chain=settings.vision_chain,
+        )
+
+    models = (
+        settings.google_vision_model,
+        "gemini-3.8-flash",
+        "gemini-flash-lite-latest",
+    )
+    seen: list[str] = []
+    last_error = None
+    for model in dict.fromkeys(models):
+        seen.append(model)
+        client = GoogleVisionClient(api_key=settings.google_ai_studio_key,
+                                    model=model)
+        try:
+            result = client.analyze(image_bytes, system_prompt)
+            return VisionResult(digest=result.digest, model=result.model)
+        except GoogleVisionError as exc:
+            last_error = exc
+            logger.warning("google vision %s failed: %s", model, exc)
+            continue
+    raise VisionUnavailableError([f"{m}: {last_error}" for m in seen])
+
+
 async def analyze_photo(ctx, user_id: int, chat_id: int, message_id: int,
                         file_id: str, lang: str) -> dict:
     settings = ctx["settings"]
@@ -64,12 +114,11 @@ async def analyze_photo(ctx, user_id: int, chat_id: int, message_id: int,
         return {"status": "failed", "reason": "download"}
 
     try:
-        result = analyze_image(
+        result = await _analyze_with_fallback(
             image_bytes=image_bytes,
             system_prompt=system_prompt,
-            client=ctx["http_client"],
-            api_key=settings.openrouter_api_key,
-            chain=settings.vision_chain,
+            settings=settings,
+            http_client=ctx["http_client"],
         )
     except (VisionUnavailableError, DigestError) as exc:
         logger.warning("vision failed for user %s: %s", user_id, exc)
