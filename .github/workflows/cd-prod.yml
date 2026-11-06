@@ -1,7 +1,9 @@
 name: cd-prod
 
-# Прод: деплой ТОЛЬКО вручную через workflow_dispatch с confirm=PROD.
-# Не запускается по push в main (чтобы случайный мердж не ушёл в прод).
+# Прод: ТОЛЬКО ручной запуск (Actions -> cd-prod -> Run workflow),
+# confirm=PROD. По пушу в main НЕ запускается: чтобы случайный мердж
+# не уходил в прод. workflow_call оставлен для будущего вызова из
+# другого workflow.
 
 on:
   workflow_dispatch:
@@ -12,7 +14,6 @@ on:
 
 jobs:
   build-and-push:
-    if: ${{ inputs.confirm == 'PROD' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -21,10 +22,10 @@ jobs:
       image_tag: ${{ steps.meta.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
-      - name: Guard: confirm input
+      - name: Guard: PROD required
         run: |
           if [ "${{ inputs.confirm }}" != "PROD" ]; then
-            echo "Refusing to deploy without PROD confirmation"
+            echo "::error::confirm must be PROD"
             exit 1
           fi
       - name: Set image tag

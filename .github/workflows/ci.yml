@@ -39,14 +39,14 @@ jobs:
 
   miniapp-build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: miniapp
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm install --prefix miniapp
+      - name: Install deps
+        run: npm ci
+        working-directory: miniapp
       - name: Typecheck and build
-        run: npm run build --prefix miniapp
+        run: npm run build
+        working-directory: miniapp
