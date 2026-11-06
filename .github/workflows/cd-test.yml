@@ -40,7 +40,7 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Build miniapp
         run: |
-          npm ci --prefix miniapp
+          npm install --prefix miniapp
           npm run build --prefix miniapp
       - name: Publish miniapp artifact
         uses: actions/upload-artifact@v4

@@ -36,10 +36,11 @@ docker-compose.yml  bot, worker, api, postgres, redis, nginx
 
 - Ветвь `dev` -> тестовый стенд (cd-test.yml): автодеплой, порты 180/8081.
 - Ветвь `main` -> прод (cd-prod.yml): ручной approve, порт 80.
-- Образы в GHCR: `ghcr.io/<repo>/backend:<prod|test|...>`, деплой
-  на сервер через `deploy/deploy.sh` и SSH-ключи в секретах
-  (`TEST_DEPLOY_*`, `PROD_DEPLOY_*`).
+- Образы в GHCR: `ghcr.io/<repo>/backend:<prod|test|...>`; деплой -
+  rsync + `docker compose -f docker-compose.yml -f docker-compose.<stand>.yml up -d`,
+  доступы к серверам через секреты `TEST_DEPLOY_*`, `PROD_DEPLOY_*`.
 - Бенчмарк vision: `benchmark/` (фикстуры, манифест, `run.py`).
+- Mini App собирается в `miniapp/dist` и раздаётся nginx (deploy/nginx.conf).
 
 ## Быстрый старт (dev)
 

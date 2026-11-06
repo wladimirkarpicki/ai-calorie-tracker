@@ -51,7 +51,7 @@ services:
     build:
       context: ./backend
       target: backend
-    command: uvicorn calsnap.api.bff:app --host 0.0.0.0 --port 8080
+    command: uvicorn calsnap.api.main:app --host 0.0.0.0 --port 8080
     env_file: .env
     environment:
       DATABASE_URL: postgresql+asyncpg://calsnap:calsnap@db:5432/calsnap
