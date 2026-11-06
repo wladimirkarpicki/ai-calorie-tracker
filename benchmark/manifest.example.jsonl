@@ -1,0 +1,10 @@
+{"file":"plov_chicken_01.jpg","dish":"плов с курицей","grams":320,"kcal":640,"protein_g":28,"fat_g":26,"carbs_g":74,"reference":"взвешивание"}
+{"file":"borsch_01.jpg","dish":"борщ","grams":350,"kcal":210,"protein_g":9,"fat_g":8,"carbs_g":26,"reference":"взвешивание"}
+{"file":"syrniki_01.jpg","dish":"сырники","grams":180,"kcal":420,"protein_g":16,"fat_g":18,"carbs_g":48,"reference":"взвешивание"}
+{"file":"rolls_philadelphia_01.jpg","dish":"роллы Филадельфия","grams":230,"kcal":560,"protein_g":16,"fat_g":12,"carbs_g":92,"reference":"весы + состав доставки"}
+{"file":"shaverma_01.jpg","dish":"шаверма","grams":300,"kcal":720,"protein_g":26,"fat_g":30,"carbs_g":80,"reference":"взвешивание"}
+{"file":"omelette_01.jpg","dish":"омлет из 2 яиц","grams":200,"kcal":290,"protein_g":16,"fat_g":22,"carbs_g":2,"reference":"взвешивание"}
+{"file":"pizza_margherita_01.jpg","dish":"пицца Маргарита","grams":350,"kcal":790,"protein_g":32,"fat_g":28,"carbs_g":96,"reference":"весы + состав упаковки"}
+{"file":"greek_salad_01.jpg","dish":"греческий салат","grams":250,"kcal":230,"protein_g":6,"fat_g":18,"carbs_g":10,"reference":"взвешивание"}
+{"file":"wine_glass_01.jpg","dish":"вино красное 150 мл","grams":150,"kcal":125,"protein_g":0,"fat_g":0,"carbs_g":4,"alcohol_g":18,"reference":"мерный бокал"}
+{"file":"mixed_plate_01.jpg","dish":"микс-тарелка: курица, рис, овощи","grams":450,"kcal":650,"protein_g":42,"fat_g":22,"carbs_g":60,"reference":"взвешивание по компонентам"}
