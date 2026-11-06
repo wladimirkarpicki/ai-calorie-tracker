@@ -76,6 +76,30 @@ class DataUrlTests(unittest.TestCase):
         self.assertIn("YWJj", url)
 
 
+class ExtractJsonTests(unittest.TestCase):
+    def test_plain_json(self):
+        from calsnap.vision.chain import _extract_json_text
+        self.assertEqual(_extract_json_text('{"a": 1}'), '{"a": 1}')
+
+    def test_markdown_fence(self):
+        from calsnap.vision.chain import _extract_json_text
+        text = '```json\n{"dish": "plov"}\n```'
+        self.assertEqual(_extract_json_text(text), '{"dish": "plov"}')
+
+    def test_markdown_without_lang(self):
+        from calsnap.vision.chain import _extract_json_text
+        self.assertEqual(_extract_json_text('```\n{"a": 1}\n```'), '{"a": 1}')
+
+    def test_prose_rejected(self):
+        from calsnap.vision.chain import _extract_json_text
+        self.assertIsNone(_extract_json_text("Вот ответ: {}".strip() or "text"))
+        self.assertIsNone(_extract_json_text("No json here"))
+
+    def test_empty_rejected(self):
+        from calsnap.vision.chain import _extract_json_text
+        self.assertIsNone(_extract_json_text("   "))
+
+
 class PayloadTests(unittest.TestCase):
     def test_payload_structure(self):
         payload = build_payload("m:free", "sys", b"img", "подсказка")
@@ -141,11 +165,10 @@ class ChainTests(unittest.TestCase):
         client = FakeClient([
             FakeResponse(429, {"error": "1"}),
             FakeResponse(429, {"error": "2"}),
-            FakeResponse(429, {"error": "3"}),
         ])
         with self.assertRaises(VisionUnavailableError) as ctx:
             analyze_image(self.image, self.system, client, "key")
-        self.assertEqual(len(ctx.exception.attempts), 3)
+        self.assertEqual(len(ctx.exception.attempts), 2)
 
 
 if __name__ == "__main__":

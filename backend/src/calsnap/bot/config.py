@@ -27,9 +27,8 @@ class Settings:
     use_webhook: bool = False
     webhook_base_url: str = ""
     vision_chain: tuple[str, ...] = (
-        "nvidia/nemotron-3.5-super-vl:free",
-        "dots-studio/dots-3-note-preview:free",
-        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "google/gemini-2.5-flash-lite",
+        "openai/gpt-4o-mini",
     )
 
 

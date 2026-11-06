@@ -44,14 +44,74 @@ class PaymentService:
             provider=rail_kind,
             sku=plan.value,
             amount_minor=0,
-            currency="XTR" if rail_kind == "stars" else "CRYPTO",
+            currency="XTR" if rail_kind == "stars" else "USD",
             status=PaymentStatus.PENDING.value,
             created_at=datetime.now(UTC),
         )
         self.repo.session.add(payment)
         await self.repo.session.flush()
-        invoice = rail.create_invoice(reference, plan, description=description)
+        invoice = await rail.create_invoice(reference, plan, description=description)
+        # rail-данные (memo, jetton-кошелёк, сумма) сохраняем для
+        # последующей верификации в цепочке.
+        payload = invoice.payload or {}
+        payment.memo = payload.get("memo")
+        payment.chain_wallet = payload.get("wallet")
+        payment.chain_amount_units = payload.get("amount_units")
+        payment.chain_master = payload.get("master")
+        payment.amount_minor = invoice.amount.amount_minor
+        await self.repo.session.flush()
         return payment, invoice
+
+    async def verify_ton_payment(self, payment_id: str) -> str:
+        """Проверка TON-платежа в цепочке. paid | duplicate | pending |
+        not_found | wrong_amount | error."""
+        from calsnap.payments.base import PaymentEvent, PaymentStatus
+        from calsnap.payments.ton import TonInvoice
+        from calsnap.payments.ton_verify import (
+            TonPaymentVerifier,
+            VerifyResult,
+        )
+
+        payment = await self.repo.session.get(Payment, payment_id)
+        if payment is None:
+            return "ignored"
+        if payment.status == PaymentStatus.PAID.value:
+            return "duplicate"
+        verifier = self._ton_verifier()
+        if verifier is None:
+            return "error"
+        invoice = TonInvoice(
+            reference=payment.id,
+            memo=payment.memo or "",
+            master=payment.chain_master or "",
+            wallet_address=payment.chain_wallet or "",
+            amount_usd="",
+            amount_units=int(payment.chain_amount_units or 0),
+            expires_at=0,
+        )
+        since = int(payment.created_at.timestamp()) - 300
+        verification = await verifier.verify(invoice, since_ts=since)
+        if verification.result == VerifyResult.PAID:
+            return await self.apply_event(PaymentEvent(
+                reference=payment.id,
+                status=PaymentStatus.PAID,
+                rail="ton",
+                provider_charge_id=verification.tx_hash,
+                payload={"amount_units": verification.amount_units},
+            ))
+        return verification.result.value
+
+    def _ton_verifier(self):
+        import os
+
+        if not self.rails.get("ton"):
+            return None
+        from calsnap.payments.tonapi import TonapiClient
+        from calsnap.payments.ton_verify import TonPaymentVerifier
+
+        rail = self.rails["ton"]
+        client = TonapiClient(api_key=os.getenv("TONAPI_KEY", ""))
+        return TonPaymentVerifier(client, frozenset({rail.master}))
 
     async def apply_event(self, event: PaymentEvent) -> str:
         """Обработать событие: вернуть 'paid', 'duplicate' или 'ignored'."""

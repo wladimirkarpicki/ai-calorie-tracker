@@ -103,6 +103,15 @@ class TonConnectRail:
                 f"?amount={TON_JETTON_TRANSFER_GAS}&text={memo}"
             ),
             expires_at=invoice.expires_at,  # type: ignore[arg-type]
+            payload={
+                "memo": memo,
+                "master": self.master,
+                "wallet": invoice.wallet_address,
+                "amount_units": invoice.amount_units,
+                "amount_usd": usd,
+                "jetton_gas": TON_JETTON_TRANSFER_GAS,
+                "decimals": USDT_DECIMALS,
+            },
         )
 
     def invoice_payload(self, memo: str) -> TonInvoice | None:

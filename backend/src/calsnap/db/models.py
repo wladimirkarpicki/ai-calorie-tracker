@@ -124,3 +124,7 @@ class Payment(Base):
     provider_charge_id: Mapped[str | None] = mapped_column(String(128))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    memo: Mapped[str | None] = mapped_column(String(64))    # TON: UUID комментарий
+    chain_wallet: Mapped[str | None] = mapped_column(String(128))  # jetton-кошелёк
+    chain_amount_units: Mapped[int | None] = mapped_column(BigInteger)  # элементарные единицы
+    chain_master: Mapped[str | None] = mapped_column(String(128))  # allowlist

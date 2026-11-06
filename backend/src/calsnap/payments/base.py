@@ -13,7 +13,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -55,6 +55,7 @@ class Invoice:
     description: str
     deep_link: str = ""     # ссылка/инвойс для оплаты
     expires_at: datetime | None = None
+    payload: dict = field(default_factory=dict)  # rail-данные: memo, wallet...
 
 
 @dataclass(frozen=True)

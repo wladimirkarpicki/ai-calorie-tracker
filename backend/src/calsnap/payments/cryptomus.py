@@ -136,6 +136,16 @@ class CryptomusRail:
             deep_link=url,
         )
 
+    def fetch_payment_details(self, uuid_or_order: str) -> dict:
+        """Сверка статуса платежа (reconciliaция, вызывается из cron)."""
+        payload = json.dumps({"uuid": uuid_or_order}, separators=(",", ":"))
+        headers = {
+            "merchant": self.merchant_id,
+            "sign": sign_request(payload, self.payment_api_key),
+            "Content-Type": "application/json",
+        }
+        return self.http_post(DETAILS_URL, payload, headers)
+
     def verify_webhook(self, body: bytes, headers: dict[str, str]) -> PaymentEvent:
         sign = headers.get("sign") or headers.get("Sign")
         if not verify_webhook(body, self.webhook_key, sign):
