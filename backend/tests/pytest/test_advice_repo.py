@@ -48,6 +48,6 @@ async def test_advice_after_meal(repo):
     assert payload["eaten"] > 0
     assert payload["norm"] == 1850
     assert payload["advice"]
-    # англ模式
+    # английская версия отдаётся отдельным полем
     payload_en = await repo.advice_payload(32, "en")
     assert payload_en["advice"][0]["text"] != payload["advice"][0]["text"]
