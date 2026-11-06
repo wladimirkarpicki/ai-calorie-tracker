@@ -359,6 +359,33 @@ class Repository:
         user.is_blocked = True
         await self.session.flush()
 
+    async def advice_payload(self, user_id: int, lang: str) -> dict:
+        """Дневные рекомендации по итогам дня (core.advice)."""
+        from calsnap.core.advice import DayInput, daily_advice
+
+        user = await self.get_or_create_user(user_id)
+        meals = await self._day_meals(user, self._today(user))
+        eaten = sum(((m.kcal_min or 0) + (m.kcal_max or 0)) / 2 for m in meals)
+        payload = DayInput(
+            norm_kcal=user.norm_kcal or 2000,
+            eaten_kcal=int(round(eaten)),
+            protein_g=float(sum(m.protein_g or 0 for m in meals)),
+            fat_g=float(sum(m.fat_g or 0 for m in meals)),
+            carbs_g=float(sum(m.carbs_g or 0 for m in meals)),
+            alcohol_g=float(sum(m.alcohol_g or 0 for m in meals)),
+        )
+        items = daily_advice(payload, lang)
+        return {
+            "day": self._today(user).isoformat(),
+            "eaten": payload.eaten_kcal,
+            "norm": payload.norm_kcal,
+            "advice": [
+                {"code": a.code,
+                 "text": a.text_en if lang == "en" else a.text_ru}
+                for a in items
+            ],
+        }
+
 
 def max_streak(bars: list[dict], norm: int) -> int:
     best = 0

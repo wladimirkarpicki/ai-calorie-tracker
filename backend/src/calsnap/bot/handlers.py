@@ -137,6 +137,22 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
             text = await repo.render_today(message.from_user.id, lang)
         await message.answer(text, reply_markup=main_keyboard(lang))
 
+    @router.message(Command("advice"))
+    @router.message(F.text.in_(i18n_texts(("menu_advice",))))
+    async def cmd_advice(message: Message) -> None:
+        async with repo_factory() as repo:
+            lang = repo.lang_of(message.from_user.id)
+            payload = await repo.advice_payload(message.from_user.id, lang)
+        advice = payload.get("advice") or []
+        if not advice:
+            await message.answer(
+                "Пока нечего советовать: добавь приёмы пищи."
+                if lang == "ru" else
+                "Nothing to advise yet: log your meals.")
+            return
+        lines = [item["text"] for item in advice]
+        await message.answer("\n".join(f"- {line}" for line in lines))
+
     @router.callback_query(F.data == "meal:done")
     async def meal_done(call: CallbackQuery) -> None:
         async with repo_factory() as repo:

@@ -79,6 +79,11 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
                     repo: Repository = Depends(get_repo)) -> dict:
         return await repo.quota_payload(user.id)
 
+    @app.get("/api/advice")
+    async def advice(user: AuthUser = Depends(auth),
+                     repo: Repository = Depends(get_repo)) -> dict:
+        return await repo.advice_payload(user.id, user.lang)
+
     @app.post("/webhook/cryptomus")
     async def cryptomus_webhook(request: Request,
                                 repo: Repository = Depends(get_repo)) -> dict:
