@@ -59,7 +59,20 @@ jobs:
         with:
           name: miniapp-${{ needs.build-and-push.outputs.image_tag }}
           path: miniapp/dist
+      - name: Check deploy secrets present
+        id: secrets
+        env:
+          DEPLOY_HOST: ${{ secrets.TEST_DEPLOY_HOST }}
+          DEPLOY_KEY: ${{ secrets.TEST_DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_KEY" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::TEST_DEPLOY_HOST/TEST_DEPLOY_KEY not set, skipping deploy (build+artifact already published)"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Deploy to test stand
+        if: steps.secrets.outputs.ready == 'true'
         env:
           DEPLOY_HOST: ${{ secrets.TEST_DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.TEST_DEPLOY_USER }}
