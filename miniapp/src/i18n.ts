@@ -5,6 +5,8 @@ export type Lang = "ru" | "en";
 const RU = {
   app_name: "CalSnap",
   screen_today: "Сегодня",
+  screen_add: "Добавить",
+  screen_advice: "Советы",
   screen_stats: "Статистика",
   screen_profile: "Профиль",
   screen_tariff: "Тариф",
@@ -77,6 +79,8 @@ const RU = {
 const EN = {
   app_name: "CalSnap",
   screen_today: "Today",
+  screen_add: "Add",
+  screen_advice: "Advice",
   screen_stats: "Statistics",
   screen_profile: "Profile",
   screen_tariff: "Tariff",
@@ -149,6 +153,23 @@ const EN = {
 const CATALOGS = { ru: RU, en: EN };
 
 export type TKey = keyof typeof RU;
+
+// переключение языка в Mini App (значение хранится в localStorage)
+const LANG_KEY = "calsnap_lang";
+
+export function currentLang(): Lang {
+  const saved = typeof localStorage !== "undefined"
+    ? localStorage.getItem(LANG_KEY)
+    : null;
+  return saved === "en" ? "en" : "ru";
+}
+
+export function switchLang(lang: Lang): Lang {
+  if (typeof localStorage !== "undefined") {
+    localStorage.setItem(LANG_KEY, lang);
+  }
+  return lang;
+}
 
 export function translate(lang: Lang, key: TKey, vars?: Record<string, string | number>): string {
   const value: string = CATALOGS[lang][key];

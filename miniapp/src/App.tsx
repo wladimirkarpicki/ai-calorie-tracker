@@ -8,14 +8,14 @@ import { PaywallScreen } from "./screens/PaywallScreen";
 import { AddMealScreen } from "./screens/AddMealScreen";
 import { AdviceScreen } from "./screens/AdviceScreen";
 import { IconCamera, IconChart, IconPlus, IconUser } from "./components/icons";
-import { detectLang, type Lang } from "./i18n";
-import { applyTheme, initTelegram, webApp } from "./telegram";
+import { detectLang, type Lang } from "./i18n";import { applyTheme, initTelegram, webApp } from "./telegram";
 import type { TodayPayload } from "./api";
 
 const RUB_FIRST = true;
 
 export default function App() {
   const [lang, setLang] = useState<Lang>("ru");
+
   const [scheme, setScheme] = useState<"light" | "dark">("light");
   const [screen, setScreen] = useState("today");
   const [payload, setPayload] = useState<TodayPayload | null>(null);
@@ -124,5 +124,3 @@ export default function App() {
     </div>
   );
 }
-
-export { setLang };

@@ -9,6 +9,7 @@ interface AdviceItem { code: string; text: string }
 
 export function AdviceScreen({ lang }: { lang: Lang }) {
   const t = (key: TKey) => translate(lang, key);
+  const title = translate(lang, "screen_advice");
   const [items, setItems] = useState<AdviceItem[]>([]);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -30,7 +31,7 @@ export function AdviceScreen({ lang }: { lang: Lang }) {
   return (
     <div className="screen">
       <header className="screen__header">
-        <h1 className="screen__title">{t("menu_advice")}</h1>
+        <h1 className="screen__title">{title}</h1>
       </header>
 
       {loading ? <Card><p className="screen__hint">{t("loading")}</p></Card> : null}
