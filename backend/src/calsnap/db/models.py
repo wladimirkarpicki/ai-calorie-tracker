@@ -109,3 +109,18 @@ class FoodRef(Base):
     fat_100g: Mapped[Decimal] = mapped_column(Numeric(8, 1))
     carbs_100g: Mapped[Decimal] = mapped_column(Numeric(8, 1))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    provider: Mapped[str] = mapped_column(String(24))       # stars|ton|crypto_gateway
+    sku: Mapped[str] = mapped_column(String(24))           # pro_month|pro_year
+    amount_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    currency: Mapped[str] = mapped_column(String(8), default="XTR")
+    status: Mapped[str] = mapped_column(String(16))        # pending|paid|failed|refunded
+    provider_charge_id: Mapped[str | None] = mapped_column(String(128))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

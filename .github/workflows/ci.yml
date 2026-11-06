@@ -2,11 +2,11 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
 
 jobs:
-  backend:
+  backend-tests:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -16,18 +16,37 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e ".[dev]"
-      - run: ruff check .
-      - run: pytest -q
+      - name: Install deps
+        run: pip install -e ".[dev]"
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Unit tests (unittest, без внешних зависимостей)
+        run: python -m unittest discover -s tests -t .
+      - name: Async tests (pytest: repo + dialogs)
+        run: pytest -q
 
-  no-emoji:
+  gates:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: emoji ban
-        run: python3 ~/.dsh/scripts/check_no_emoji.py backend/src backend/prompts backend/tests
-      - name: hardcode ban (miniapp)
+      - name: Emoji and dash ban
+        run: python3 ~/.dsh/scripts/check_no_emoji.py backend/src backend/tests backend/prompts miniapp/src
+      - name: Hardcode ban (miniapp)
         run: python3 ~/.dsh/scripts/lint_hardcodes.py miniapp/src
+
+  miniapp-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: miniapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - name: Typecheck and build
+        run: npm run build
