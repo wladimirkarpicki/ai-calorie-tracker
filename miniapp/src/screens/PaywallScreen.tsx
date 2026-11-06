@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { Card, PlanCard } from "../components/data";
 import { Button } from "../components/controls";
+import { TonPaymentSection } from "./TonPaymentSection";
 import { translate, type Lang, type TKey } from "../i18n";
 import { webApp } from "../telegram";
 
@@ -72,6 +73,11 @@ export function PaywallScreen({
         onSelect={() => setSelected("year")}
         action={t("upg_to_pro")}
         onAction={pay}
+      />
+
+      <TonPaymentSection
+        lang={lang}
+        plan={selected === "year" ? "pro_year" : "pro_month"}
       />
 
       <p className="screen__hint">{t("disclaimer")}</p>

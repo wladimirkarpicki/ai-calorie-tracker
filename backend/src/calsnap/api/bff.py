@@ -87,6 +87,52 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
                      repo: Repository = Depends(get_repo)) -> dict:
         return await repo.advice_payload(user.id, user.lang)
 
+    @app.post("/api/payments/ton")
+    async def create_ton_invoice(payload: dict,
+                                 user: AuthUser = Depends(auth),
+                                 repo: Repository = Depends(get_repo)) -> dict:
+        """Создание TON-инвойса: memo, jetton-кошелёк, сумма в USDT."""
+        from calsnap.payments.base import PlanKind
+        from calsnap.payments.service import default_service
+
+        plan_raw = str(payload.get("plan", "pro_month"))
+        plan = PlanKind.PRO_YEAR if plan_raw == "pro_year" else PlanKind.PRO_MONTH
+        service = default_service(repo)
+        if "ton" not in service.rails:
+            raise HTTPException(status_code=409,
+                                detail="TON rail is not configured")
+        payment, invoice = await service.create_payment(
+            user.id, plan, "ton", "CalSnap Pro " + plan_raw)
+        await repo.session.commit()
+        data = invoice.payload or {}
+        return {
+            "reference": payment.id,
+            "memo": data.get("memo"),
+            "master": data.get("master"),
+            "wallet": data.get("wallet"),
+            "amount_usd": data.get("amount_usd"),
+            "amount_units": data.get("amount_units"),
+            "decimals": data.get("decimals"),
+            "jetton_gas": data.get("jetton_gas"),
+            "expires_in": 1800,
+        }
+
+    @app.post("/api/payments/ton/verify")
+    async def verify_ton_invoice(payload: dict,
+                                 user: AuthUser = Depends(auth),
+                                 repo: Repository = Depends(get_repo)) -> dict:
+        """Фронт сообщает об оплате: проверяем цепочку и выдаём Pro."""
+        from calsnap.payments.service import default_service
+
+        reference = str(payload.get("reference", ""))
+        if not reference:
+            raise HTTPException(status_code=400, detail="reference is required")
+        service = default_service(repo)
+        outcome = await service.verify_ton_payment(reference)
+        await repo.session.commit()
+        status = 200 if outcome in ("paid", "pending", "duplicate") else 409
+        return {"reference": reference, "outcome": outcome}
+
     @app.post("/api/meals/barcode")
     async def meal_from_barcode(payload: dict,
                                 user: AuthUser = Depends(auth),
