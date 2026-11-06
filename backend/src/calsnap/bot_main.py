@@ -12,11 +12,13 @@ from arq.connections import RedisSettings
 
 from calsnap.bot.config import load_settings
 from calsnap.bot.handlers import build_router
+from calsnap.bot.meal_handlers import build_meal_router
 from calsnap.bot.payment_handlers import build_payment_router
 from calsnap.db.repository import Repository
 from calsnap.db.session import init_db, make_engine, make_session_factory
 from calsnap.payments.service import PaymentService
 from calsnap.payments.stars import StarsRail
+from calsnap.vision.http import default_client
 
 
 def build_dispatcher(settings, repo_factory, queue) -> Dispatcher:
@@ -49,6 +51,8 @@ async def main() -> None:
     try:
         dp = build_dispatcher(settings, repo_factory, redis)
         dp.include_router(build_payment_router(settings, payment_service_factory))
+        dp.include_router(build_meal_router(settings, repo_factory,
+                                            default_client()))
         await dp.start_polling(bot, redis=redis, settings=settings)
     finally:
         await redis.close()

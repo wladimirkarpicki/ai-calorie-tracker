@@ -1,0 +1,238 @@
+"""Хендлеры ввода еды текстом и штрихкодом (US-14, US-15).
+
+Текст ("вчера съел плов и салат") -> дигест через ту же цепочку
+vision (vision/text.py) -> превью-карточка -> "Готово" пишет в дневник.
+Штрихкод (цифры от упаковки) -> BarcodeLookup (OFF, затем perek.us)
+-> КБЖУ на порцию -> кнопки записи порции.
+
+Фабрика-паттерн (docs/14): превью до подтверждения, запись только
+после "Готово".
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import asdict
+from decimal import Decimal
+
+from aiogram import F, Router
+from aiogram.fsm.context import FSMContext
+from aiogram.types import CallbackQuery, InlineKeyboardButton, \
+    InlineKeyboardMarkup, Message
+
+from calsnap.bot import i18n
+from calsnap.core.barcode import BarcodeLookup, Product, product_kcal, \
+    product_macros, suggested_grams
+from calsnap.core.digest import Digest, DigestItem
+from calsnap.core.nutrition import apply_range, energy_from_macros, Macros
+from calsnap.vision.text import parse_text_meal
+
+BARCODE_RE = re.compile(r"^\d{8,14}$")
+
+
+def _fmt_range(kcal: float, range_pct: float) -> str:
+    lo, hi = apply_range(kcal, range_pct)
+    return f"{lo}-{hi}"
+
+
+def _digest_kcal(digest: Digest) -> tuple[int, int]:
+    protein = sum(i.grams * 0.08 for i in digest.items)
+    fat = sum(i.grams * 0.06 for i in digest.items)
+    carbs = sum(i.grams * 0.15 for i in digest.items)
+    total = energy_from_macros(Macros(protein_g=protein, fat_g=fat,
+                                      carbs_g=carbs,
+                                      alcohol_g=digest.alcohol_grams)).kcal
+    return apply_range(total, digest.range_pct)
+
+
+def _digest_to_jsonable(digest: Digest) -> dict:
+    data = asdict(digest)
+    data.pop("raw", None)
+    return json.loads(json.dumps(data, default=float))
+
+
+def _digest_from_jsonable(payload: dict) -> Digest:
+    items = tuple(
+        DigestItem(
+            name=str(i.get("name", "")),
+            grams=float(i.get("grams", 0)),
+            confidence=float(i.get("confidence", 0)),
+            hidden=bool(i.get("hidden", False)),
+        )
+        for i in payload.get("items", [])
+    )
+    return Digest(
+        dish=str(payload.get("dish", "")),
+        total_grams=float(payload.get("total_grams", 0)),
+        confidence=float(payload.get("confidence", 0)),
+        items=items,
+        alcohol_grams=float(payload.get("alcohol_grams", 0)),
+        range_pct=float(payload.get("range_pct", 15)),
+        portion_note=str(payload.get("portion_note", "")),
+    )
+
+
+def build_meal_router(settings, repo_factory, http_client) -> Router:
+    """repo_factory: async context manager -> Repository."""
+    router = Router(name="meals")
+
+    @router.message(F.text.regexp(BARCODE_RE))
+    async def barcode(message: Message) -> None:
+        lookup = BarcodeLookup()      # OFF без ключа; perekus при наличии
+        product = lookup.lookup(message.text.strip())
+        if product is None:
+            await message.answer(
+                "Продукт не найден по штрихкоду. Пришли фото или напиши "
+                "название и вес."
+            )
+            return
+        grams = suggested_grams(product)
+        text = _product_card(product, grams)
+        keyboard = _portion_keyboard(product.barcode, product.serving_grams)
+        await message.answer(text, reply_markup=keyboard)
+
+    @router.callback_query(F.data.startswith("bc:"))
+    async def barcode_record(call: CallbackQuery, state: FSMContext) -> None:
+        _, barcode, grams_raw = call.data.split(":", 2)
+        grams = float(grams_raw)
+        lookup = BarcodeLookup()
+        product = lookup.lookup(barcode)
+        if product is None:
+            await call.answer("Продукт не найден", show_alert=True)
+            return
+        async with repo_factory() as repo:
+            meal_id = await _save_product_meal(repo, call.from_user.id,
+                                               product, grams)
+        await call.answer()
+        await call.message.edit_reply_markup(None)
+        await call.message.answer(f"Записал: {product.name}, "
+                                  f"{product_kcal(product, grams):.0f} ккал. "
+                                  f"Дневник обновлён.")
+
+    @router.message(F.text.func(lambda t: bool(t) and not t.startswith("/")
+                                 and len(t.split()) > 1
+                                 and not BARCODE_RE.match(t or "")))
+    async def text_meal(message: Message, state: FSMContext) -> None:
+        lang = i18n.normalize(
+            message.from_user.language_code if message.from_user else None)
+        try:
+            digest = parse_text_meal(
+                text=message.text,
+                lang=lang,
+                chain=settings.vision_chain,
+                client=http_client,
+                api_key=settings.openrouter_api_key,
+            )
+        except Exception:
+            await message.answer(
+                "Не разобрал текст. Опиши блюда проще или пришли фото."
+            )
+            return
+        lo, hi = _digest_kcal(digest)
+        await state.update_data(
+            pending_digest=_digest_to_jsonable(digest),
+            pending_digest_kcal=[lo, hi],
+        )
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text=i18n.t(lang, "meal_done"),
+                                 callback_data="text:done"),
+            InlineKeyboardButton(text=i18n.t(lang, "meal_edit"),
+                                 callback_data="text:edit"),
+        ]])
+        await message.answer(
+            f"{digest.dish}\nОценка: {lo}-{hi} ккал "
+            f"(по описанию, порция около {digest.total_grams:.0f} г)",
+            reply_markup=keyboard,
+        )
+
+    @router.callback_query(F.data == "text:done")
+    async def text_record(call: CallbackQuery, state: FSMContext) -> None:
+        data = await state.get_data()
+        payload = data.get("pending_digest")
+        if not payload:
+            await call.answer("Черновик устарел, пришли текст ещё раз",
+                              show_alert=True)
+            return
+        digest = _digest_from_jsonable(payload)
+        async with repo_factory() as repo:
+            await repo.save_meal_from_digest(
+                user_id=call.from_user.id, digest=digest,
+                model="text-chain:free", photo_file_id=None)
+            await repo.session.commit()
+        await state.update_data(pending_digest=None)
+        await call.answer()
+        await call.message.edit_reply_markup(None)
+        await call.message.answer("Записал в дневник.")
+
+    @router.callback_query(F.data == "text:edit")
+    async def text_edit(call: CallbackQuery) -> None:
+        await call.answer()
+        await call.message.answer(
+            "Напиши уточнение, например: 'плов 250 г, салат 150 г'."
+        )
+
+    return router
+
+
+async def _save_product_meal(repo, user_id: int, product: Product,
+                            grams: float) -> int:
+    """Пишем приём из продукта (off/perekus) без LLM: точные КБЖУ."""
+    from calsnap.db.models import Meal, MealItem
+    from datetime import UTC, datetime
+
+    macros = product_macros(product, grams)
+    kcal = product_kcal(product, grams)
+    now = datetime.now(UTC)
+    meal = Meal(
+        user_id=user_id,
+        eaten_at=now,
+        meal_type="snack",
+        source="barcode",
+        status="manual",
+        kcal_min=int(round(kcal * 0.9)),
+        kcal_max=int(round(kcal * 1.1)),
+        protein_g=round(macros.protein_g, 1),
+        fat_g=round(macros.fat_g, 1),
+        carbs_g=round(macros.carbs_g, 1),
+        alcohol_g=0,
+        confidence=Decimal("0.90"),
+        model=f"barcode:{product.source}",
+        created_at=now,
+    )
+    repo.session.add(meal)
+    await repo.session.flush()
+    repo.session.add(MealItem(
+        meal_id=meal.id, name_raw=product.name, grams=grams,
+        kcal_min=meal.kcal_min, kcal_max=meal.kcal_max,
+        protein_g=meal.protein_g, fat_g=meal.fat_g,
+        carbs_g=meal.carbs_g, confidence=Decimal("0.90"),
+    ))
+    await repo.session.flush()
+    return meal.id
+
+
+def _product_card(product: Product, grams: float) -> str:
+    macros = product_macros(product, grams)
+    brand = product.brand or "-"
+    return (
+        f"{product.name}\n"
+        f"Бренд: {brand}\n"
+        f"{product_kcal(product, grams):.0f} ккал на {grams:.0f} г "
+        f"(на 100 г: {product.kcal_100g:.0f} ккал)\n"
+        f"Белки {macros.protein_g:.1f} г | Жиры {macros.fat_g:.1f} г | "
+        f"Углеводы {macros.carbs_g:.1f} г\n"
+        f"Источник: {product.source}"
+    )
+
+
+def _portion_keyboard(barcode: str, serving_grams) -> InlineKeyboardMarkup:
+    options = [100.0]
+    if serving_grams:
+        options.insert(0, float(serving_grams))
+    buttons = [
+        InlineKeyboardButton(text=f"Записать {g:.0f} г",
+                             callback_data=f"bc:{barcode}:{g:.0f}")
+        for g in options
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=[buttons])
