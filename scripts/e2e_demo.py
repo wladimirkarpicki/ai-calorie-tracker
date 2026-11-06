@@ -67,6 +67,7 @@ async def main() -> int:
     from calsnap.db.repository import Repository
     from calsnap.payments.service import default_service
     from calsnap.vision.chain import MVP_FREE_CHAIN, analyze_image
+    from calsnap.vision.google import GoogleVisionClient
     from calsnap.vision.http import UrllibClient
     from calsnap.vision.prompt import load_system_prompt
 
@@ -86,16 +87,26 @@ async def main() -> int:
         print(f"[1] профиль: норма {user.norm_kcal} ккал")
         assert user.norm_kcal == 1816, "норма Миффлина-Сан Жеору сломана"
 
-        # 2. Vision по реальному API
-        result = analyze_image(
-            image_bytes=synthetic_plate(),
-            system_prompt=load_system_prompt("ru"),
-            client=UrllibClient(),
-            api_key=api_key,
-            chain=MVP_FREE_CHAIN,
-        )
-        print(f"[2] vision: модель={result.model}, блюдо={result.digest.dish!r}, "
-              f"компонентов={len(result.digest.items)}")
+        # 2. Vision по реальному API (Google free tier - боевой провайдер)
+        try:
+            google_result = GoogleVisionClient().analyze(
+                synthetic_plate(), load_system_prompt("ru"))
+            result = type("R", (), {"digest": google_result.digest,
+                                    "model": google_result.model})()
+            print(f"[2] vision(google): модель={result.model}, "
+                  f"блюдо={result.digest.dish!r}, "
+                  f"компонентов={len(result.digest.items)}")
+        except Exception as exc:
+            print(f"[2] google vision упал ({exc}), фолбэк OpenRouter")
+            result = analyze_image(
+                image_bytes=synthetic_plate(),
+                system_prompt=load_system_prompt("ru"),
+                client=UrllibClient(),
+                api_key=api_key,
+                chain=MVP_FREE_CHAIN,
+            )
+            print(f"[2] vision(openrouter): модель={result.model}, "
+                  f"блюдо={result.digest.dish!r}")
 
         # 3. Дневник и дневной итог
         meal_id = await repo.save_meal_from_digest(
