@@ -6,6 +6,7 @@ __pycache__/
 .env
 node_modules/
 dist/
+*.tsbuildinfo
 results/*.json
 results/*.csv
 .DS_Store
