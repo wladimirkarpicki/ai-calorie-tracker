@@ -33,8 +33,8 @@ def stars_price(plan: PlanKind) -> Money:
 class StarsRail:
     kind = RailKind.STARS
 
-    def create_invoice(self, reference: str, plan: PlanKind,
-                       description: str) -> Invoice:
+    async def create_invoice(self, reference: str, plan: PlanKind,
+                             description: str) -> Invoice:
         price = stars_price(plan)
         return Invoice(
             rail=RailKind.STARS,

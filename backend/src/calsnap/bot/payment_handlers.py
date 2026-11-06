@@ -9,6 +9,7 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import (
     CallbackQuery,
+    InlineKeyboardMarkup,
     LabeledPrice,
     Message,
     PreCheckoutQuery,
@@ -49,12 +50,16 @@ def build_payment_router(settings: Settings, service_factory) -> Router:
             lang = i18n.normalize(message.from_user.language_code)
         plan = PlanKind.PRO_MONTH if i18n.t(lang, "pro_month") == message.text \
             else PlanKind.PRO_YEAR
+        rail_kind = "stars"
         async with service_factory() as service:
             payment, invoice = await service.create_payment(
-                message.from_user.id, plan, StarsRail.kind.value,
+                message.from_user.id, plan, rail_kind,
                 "CalSnap Pro " + ("month" if plan == PlanKind.PRO_MONTH else "year"),
             )
         price = stars_price(plan)
+        # Stars: инвойс в приложении. Крипто: когда ключи заданы, даём
+        # вторую кнопку-ссылку (вне Mini App, правило 6.2/7 ToS).
+        keyboard_rows = []
         await message.answer_invoice(
             title="CalSnap Pro",
             description=invoice.description,
@@ -64,6 +69,16 @@ def build_payment_router(settings: Settings, service_factory) -> Router:
             prices=[LabeledPrice(label=invoice.description,
                                  amount=price.amount_minor)],
         )
+        if _crypto_enabled():
+            async with service_factory() as service:
+                _, crypto = await service.create_payment(
+                    message.from_user.id, plan, "crypto",
+                    "CalSnap Pro " + ("month" if plan == PlanKind.PRO_MONTH else "year"),
+                )
+            await message.answer(
+                "Или крипта (международная аудитория):",
+                reply_markup=_crypto_link_keyboard(crypto.deep_link, lang),
+            )
 
     @router.pre_checkout_query()
     async def pre_checkout(query: PreCheckoutQuery) -> None:
@@ -98,6 +113,20 @@ def _tariff_texts() -> set[str]:
 
 
 def _pro_texts() -> set[str]:
-    texts = {i18n.RU["pro_month"], i18n.RU["pro_year"],
-             i18n.EN["pro_month"], i18n.EN["pro_year"]}
-    return texts
+    return {i18n.RU["pro_month"], i18n.RU["pro_year"],
+            i18n.EN["pro_month"], i18n.EN["pro_year"]}
+
+
+def _crypto_enabled() -> bool:
+    import os
+
+    return bool(os.getenv("CRYPTOMUS_API_KEY") and os.getenv("CRYPTOMUS_MERCHANT_ID"))
+
+
+def _crypto_link_keyboard(url: str, lang: str) -> InlineKeyboardMarkup:
+    from aiogram.types import InlineKeyboardButton
+
+    label = "Оплатить USDT" if lang == "ru" else "Pay with USDT"
+    return InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text=label, url=url)]]
+    )

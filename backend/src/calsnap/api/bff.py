@@ -11,12 +11,15 @@
 
 from __future__ import annotations
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+import json
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel
 
 from calsnap.api.deps import repository_dependency
 from calsnap.bot.webappauth import InitDataError, check_webapp_signature
 from calsnap.db.repository import Repository
+from calsnap.payments.cryptomus import CryptomusRail, CryptomusError
 
 
 class AuthUser(BaseModel):
@@ -75,5 +78,23 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
     async def quota(user: AuthUser = Depends(auth),
                     repo: Repository = Depends(get_repo)) -> dict:
         return await repo.quota_payload(user.id)
+
+    @app.post("/webhook/cryptomus")
+    async def cryptomus_webhook(request: Request,
+                                repo: Repository = Depends(get_repo)) -> dict:
+        """Вебхук Cryptomus: проверка подписи, идемпотентная выдача Pro."""
+        body = await request.body()
+        headers = {k.lower(): v for k, v in request.headers.items()}
+        rail = CryptomusRail()
+        try:
+            event = rail.verify_webhook(body, headers)
+        except CryptomusError:
+            raise HTTPException(status_code=403, detail="bad signature")
+        from calsnap.payments.service import PaymentService
+        from calsnap.payments.stars import StarsRail
+
+        service = PaymentService(repo, {"stars": StarsRail(), "crypto": rail})
+        result = await service.apply_event(event)
+        return {"result": result, "reference": event.reference}
 
     return app

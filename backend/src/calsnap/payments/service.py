@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import UTC, datetime, timedelta
 
 from calsnap.db.models import Payment
@@ -80,4 +81,13 @@ class PaymentService:
 
 
 def default_service(repo: Repository) -> PaymentService:
-    return PaymentService(repo, {"stars": StarsRail()})
+    """Стандартный набор: stars (внутри Telegram) + cryptomus (крипто).
+
+    Cryptomus подключается только если заданы ключи: без ключей рейл
+    не регистрируется, чтобы не падать на создании инвойса.
+    """
+    rails: dict[str, PaymentRail] = {"stars": StarsRail()}
+    if os.getenv("CRYPTOMUS_API_KEY") and os.getenv("CRYPTOMUS_MERCHANT_ID"):
+        from calsnap.payments.cryptomus import CryptomusRail
+        rails["crypto"] = CryptomusRail()
+    return PaymentService(repo, rails)

@@ -70,8 +70,8 @@ class PaymentRail(ABC):
     kind: RailKind
 
     @abstractmethod
-    def create_invoice(self, reference: str, plan: PlanKind,
-                       amount: Money, description: str) -> Invoice:
+    async def create_invoice(self, reference: str, plan: PlanKind,
+                             amount: Money, description: str) -> Invoice:
         """Создать платёж и вернуть инструкцию пользователю."""
 
     @abstractmethod
