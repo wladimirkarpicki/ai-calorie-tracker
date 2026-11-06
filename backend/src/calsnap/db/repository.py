@@ -341,11 +341,33 @@ class Repository:
         }
 
     async def update_profile_and_norm(self, user_id: int, payload: dict,
-                                      norms) -> dict:
+                                      norms=None) -> dict:
+        """Обновление профиля с пересчётом нормы (Миффлин-Сан Жеору).
+
+        Пересчёт происходит, только если хватает данных: пол, год
+        рождения, рост, вес, активность и цель. Иначе норма остаётся
+        прежней, а профиль всё равно сохраняется.
+        """
         allowed = {k: payload[k] for k in
                    ("sex", "activity", "goal", "weight_kg", "height_cm",
                     "birth_year") if k in payload}
         await self.set_profile(user_id, **allowed)
+        user = await self.get_or_create_user(user_id)
+        has_all = all(getattr(user, k) is not None for k in
+                      ("sex", "birth_year", "height_cm", "weight_kg",
+                       "activity", "goal"))
+        if has_all:
+            age = max(date.today().year - user.birth_year, 10)
+            profile = Profile(
+                sex=user.sex,
+                age=age,
+                height_cm=float(user.height_cm),
+                weight_kg=float(user.weight_kg),
+                activity=user.activity,
+                goal=user.goal,
+            )
+            user.norm_kcal = daily_norm_kcal(profile)
+            await self.session.flush()
         return await self.profile_payload(user_id, "ru")
 
     async def quota_payload(self, user_id: int) -> dict:
