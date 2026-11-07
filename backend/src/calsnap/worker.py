@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import io
 import logging
-import os as _os
+import os
 
 from aiogram import Bot
 
@@ -20,9 +20,9 @@ from calsnap.vision.prompt import load_system_prompt
 
 logger = logging.getLogger(__name__)
 
-# Сколько держать ссылку на фото после распознавания.
+# Сколько держи ссылку на фото после распознавания.
 # 0 = удалять сразу после анализа (предпочтение заказчика, docs/13).
-PHOTO_TTL_HOURS = int(_os.getenv("PHOTO_TTL_HOURS", "0"))
+PHOTO_TTL_HOURS = int(os.getenv("PHOTO_TTL_HOURS", "0"))
 MAX_EDGE_PX = 1280
 JPEG_QUALITY = 82
 
@@ -78,23 +78,25 @@ async def _analyze_with_fallback(image_bytes: bytes, system_prompt: str,
 
     primary = getattr(settings, "vision_provider", "google")
     # Провайдеры: Google free tier - боевой. Платный фолбэк (OpenRouter)
-    # по решению заказчика отключён. NVIDIA NIM оставлен резервом для
-    # тестов (ключ 403 на часть моделей, см. docs/15).
-    order = [primary] + [p for p in ("google", "nvidia")
-                         if p != primary]
+    # отключён по решению заказчика. NVIDIA NIM по умолчанию выключен
+    # (выданный ключ отдаёт 403); включается env VISION_NVIDIA=1.
+    order = [primary] + [p for p in ("google",) if p != primary]
+    if os.getenv("VISION_NVIDIA", "").lower() in ("1", "true", "yes"):
+        order.append("nvidia")
 
     seen: list[str] = []
     last_error = None
     for provider in dict.fromkeys(order):
         if provider == "google":
+            # Primary-модель самая устойчивая: ей даём 4 попытки с
+            # нарастающей паузой (free-тир Google периодически 503).
+            # Остальные модели - по одной попытке (алиасы часто 503).
             models = (
-                settings.google_vision_model,
-                "gemini-3.8-flash",
-                "gemini-flash-lite-latest",
+                (settings.google_vision_model, 4),
+                ("gemini-flash-lite-latest", 1),
+                ("gemini-3.8-flash", 1),
             )
-            # transient-сбои сети/лимитов - норма: повторяем каждую модель
-            attempts = 2
-            for model in dict.fromkeys(models):
+            for model, attempts in models:
                 for attempt in range(1, attempts + 1):
                     label = f"google:{model}#{attempt}"
                     seen.append(label)
@@ -108,7 +110,7 @@ async def _analyze_with_fallback(image_bytes: bytes, system_prompt: str,
                         last_error = exc
                         logger.warning("vision %s failed: %s", label, exc)
                         if attempt < attempts:
-                            await asyncio.sleep(0.5 * attempt)
+                            await asyncio.sleep(min(2 ** attempt, 8))
                         continue
         elif provider == "nvidia":
             label = "nvidia:llama-3.2-90b-vision"
