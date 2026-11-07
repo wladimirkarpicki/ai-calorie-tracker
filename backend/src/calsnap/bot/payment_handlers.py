@@ -20,6 +20,7 @@ from calsnap.bot.config import Settings
 from calsnap.bot.handlers import paywall_keyboard
 from calsnap.payments.base import PaymentEvent, PaymentStatus, PlanKind
 from calsnap.payments.stars import stars_price
+from calsnap.brand import invoice_title
 
 
 def tariff_keyboard(lang: str) -> ReplyKeyboardMarkup:
@@ -53,11 +54,12 @@ def build_payment_router(settings: Settings, service_factory) -> Router:
             # rail выбора: stars по умолчанию (ToS 6.2)
             payment, invoice = await service.create_payment(
                 message.from_user.id, plan, "stars",
-                "CalSnap Pro " + ("month" if plan == PlanKind.PRO_MONTH else "year"),
+                f"{invoice_title()} " +
+                ("month" if plan == PlanKind.PRO_MONTH else "year"),
             )
             price = stars_price(plan)
             await message.answer_invoice(
-                title="CalSnap Pro",
+                title=invoice_title(),
                 description=invoice.description,
                 payload=invoice.reference,
                 provider_token="",                       # Stars: пустая строка
@@ -68,7 +70,8 @@ def build_payment_router(settings: Settings, service_factory) -> Router:
             if "ton" in service.rails:
                 _, ton = await service.create_payment(
                     message.from_user.id, plan, "ton",
-                    "CalSnap Pro " + ("month" if plan == PlanKind.PRO_MONTH else "year"),
+                    f"{invoice_title()} " +
+                    ("month" if plan == PlanKind.PRO_MONTH else "year"),
                 )
                 payload = ton.payload or {}
                 memo = str(payload.get("memo", ""))[:8]
