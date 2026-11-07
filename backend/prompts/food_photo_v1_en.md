@@ -21,7 +21,12 @@ Reply with JSON only, no surrounding text.
   "total_grams": "number, total portion weight",
   "confidence": "number 0..1",
   "items": [
-    {"name": "component", "grams": "number", "confidence": "number 0..1", "hidden": "boolean"}
+    {"name": "component", "grams": "number, weight of the component",
+     "kcal": "number, calories of this component (optional)",
+     "protein_g": "number, grams of protein in the component (optional)",
+     "fat_g": "number, grams of fat (optional)",
+     "carbs_g": "number, grams of carbs (optional)",
+     "confidence": "number 0..1", "hidden": "boolean"}
   ],
   "alcohol_grams": "number, grams of alcohol (0 if none)",
   "range_pct": "number 0..50, range width in percent",
@@ -32,13 +37,13 @@ Reply with JSON only, no surrounding text.
 Input: photo of a plate of chicken pilaf.
 Output:
 {"dish":"Chicken pilaf","total_grams":320,"confidence":0.72,
- "items":[{"name":"boiled rice","grams":180,"confidence":0.8},
- {"name":"stewed chicken","grams":90,"confidence":0.7},
- {"name":"vegetable oil","grams":20,"hidden":true,"confidence":0.4}],
+ "items":[{"name":"boiled rice","grams":180,"kcal":234,"protein_g":4.3,"fat_g":0.2,"carbs_g":51,"confidence":0.8},
+ {"name":"stewed chicken","grams":90,"kcal":148,"protein_g":20,"fat_g":7,"carbs_g":0,"confidence":0.7},
+ {"name":"vegetable oil","grams":20,"kcal":180,"protein_g":0,"fat_g":20,"carbs_g":0,"hidden":true,"confidence":0.4}],
  "alcohol_grams":0,"range_pct":15,"portion_note":"estimate for a 24 cm plate"}
 
 Input: photo of a glass of wine.
 Output:
 {"dish":"Red wine, 150 ml glass","total_grams":150,"confidence":0.85,
- "items":[{"name":"red wine","grams":150,"confidence":0.85}],
+ "items":[{"name":"red wine","grams":150,"kcal":125,"protein_g":0.1,"fat_g":0,"carbs_g":4,"confidence":0.85}],
  "alcohol_grams":18.0,"range_pct":10,"portion_note":"standard 150 ml glass"}

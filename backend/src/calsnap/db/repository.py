@@ -120,9 +120,14 @@ class Repository:
         user = await self.get_or_create_user(user_id)
         # КБЖУ компонентов: пока берём оценку из ответа (база подключается
         # на неделе 2, docs/08).
-        protein = sum(i.grams * 0.08 for i in digest.items)
-        fat = sum(i.grams * 0.06 for i in digest.items)
-        carbs = sum(i.grams * 0.15 for i in digest.items)
+        # КБЖУ: берём макросы из ответа модели, если она их дала,
+        # иначе распознаём по доле от веса (грубая оценка на случай отказа).
+        protein = sum(i.protein_g if i.protein_g is not None else i.grams * 0.08
+                      for i in digest.items)
+        fat = sum(i.fat_g if i.fat_g is not None else i.grams * 0.06
+                  for i in digest.items)
+        carbs = sum(i.carbs_g if i.carbs_g is not None else i.grams * 0.15
+                    for i in digest.items)
         kcal_min, kcal_max = digest_energy(
             digest,
             type("M", (), {"protein_g": protein, "fat_g": fat,

@@ -19,7 +19,12 @@
   "total_grams": "число, общий вес порции",
   "confidence": "число 0..1, уверенность в оценке блюда",
   "items": [
-    {"name": "компонент", "grams": "число", "confidence": "число 0..1", "hidden": "булево"}
+    {"name": "компонент", "grams": "число, вес компонента",
+     "kcal": "число, калории этого компонента (необязательно)",
+     "protein_g": "число, граммы белка в компоненте (необязательно)",
+     "fat_g": "число, граммы жиров (необязательно)",
+     "carbs_g": "число, граммов углеводов (необязательно)",
+     "confidence": "число 0..1", "hidden": "булево"}
   ],
   "alcohol_grams": "число, граммы алкоголя (0 если нет)",
   "range_pct": "число 0..50, ширина диапазона в процентах",
@@ -30,13 +35,13 @@
 Вход: фото тарелки плова с курицей.
 Выход:
 {"dish":"Плов с курицей","total_grams":320,"confidence":0.72,
- "items":[{"name":"рис отварной","grams":180,"confidence":0.8},
- {"name":"курица тушёная","grams":90,"confidence":0.7},
- {"name":"растительное масло","grams":20,"hidden":true,"confidence":0.4}],
+ "items":[{"name":"рис отварной","grams":180,"kcal":234,"protein_g":4.3,"fat_g":0.2,"carbs_g":51,"confidence":0.8},
+ {"name":"курица тушёная","grams":90,"kcal":148,"protein_g":20,"fat_g":7,"carbs_g":0,"confidence":0.7},
+ {"name":"растительное масло","grams":20,"kcal":180,"protein_g":0,"fat_g":20,"carbs_g":0,"hidden":true,"confidence":0.4}],
  "alcohol_grams":0,"range_pct":15,"portion_note":"оценка по тарелке 24 см"}
 
 Вход: фото бокала вина.
 Выход:
 {"dish":"Вино красное, бокал 150 мл","total_grams":150,"confidence":0.85,
- "items":[{"name":"вино красное","grams":150,"confidence":0.85}],
+ "items":[{"name":"вино красное","grams":150,"kcal":125,"protein_g":0.1,"fat_g":0,"carbs_g":4,"confidence":0.85}],
  "alcohol_grams":18.0,"range_pct":10,"portion_note":"стандартный бокал 150 мл"}

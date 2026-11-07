@@ -37,6 +37,33 @@ class DigestTests(unittest.TestCase):
         self.assertFalse(is_low_confidence(d))
         self.assertEqual(len(d.items), 3)
         self.assertTrue(d.items[2].hidden)
+        self.assertIsNone(d.items[0].kcal)     # по умолчанию макросов нет
+
+    def test_item_macros_optional(self):
+        payload = {"dish": "Борщ", "total_grams": 300, "confidence": 0.7,
+                   "items": [{"name": "борщ", "grams": 300,
+                              "confidence": 0.7}]}
+        d = parse_digest(payload)
+        self.assertIsNone(d.items[0].kcal)
+        self.assertIsNone(d.items[0].protein_g)
+
+    def test_item_macros_parsed(self):
+        payload = {"dish": "Плов", "total_grams": 300, "confidence": 0.7,
+                   "items": [{"name": "рис", "grams": 200, "confidence": 0.8,
+                              "kcal": 260, "protein_g": 4.8, "fat_g": 0.2,
+                              "carbs_g": 56}]}
+        d = parse_digest(payload)
+        self.assertEqual(d.items[0].kcal, 260)
+        self.assertEqual(d.items[0].protein_g, 4.8)
+        self.assertEqual(d.items[0].carbs_g, 56)
+
+    def test_item_bad_macro_type_rejected(self):
+        bad = dict(GOOD)
+        bad["items"] = [{"name": "рис", "grams": 180, "confidence": 0.8,
+                         "kcal": "много"}]
+        with self.assertRaises(DigestError) as ctx:
+            parse_digest(bad)
+        self.assertEqual(ctx.exception.code, "item_kcal_type")
 
     def test_not_object(self):
         with self.assertRaises(DigestError) as ctx:

@@ -30,6 +30,10 @@ class DigestItem:
     grams: float
     confidence: float
     hidden: bool = False
+    kcal: float | None = None
+    protein_g: float | None = None
+    fat_g: float | None = None
+    carbs_g: float | None = None
 
 
 @dataclass(frozen=True)
@@ -51,6 +55,13 @@ def _num(value, code: str) -> float:
     if result != result or result in (float("inf"), float("-inf")):
         raise DigestError(code, "not a finite number")
     return result
+
+
+def _opt_num(value, code: str) -> float | None:
+    """Необязательное число: None допустим, но None-строки - нет."""
+    if value is None:
+        return None
+    return _num(value, code)
 
 
 def parse_digest(payload: object) -> Digest:
@@ -97,12 +108,20 @@ def parse_digest(payload: object) -> Digest:
         hidden = entry.get("hidden", False)
         if not isinstance(hidden, bool):
             raise DigestError("item_hidden_type", "hidden must be boolean")
+        kcal = _opt_num(entry.get("kcal"), "item_kcal_type")
+        protein = _opt_num(entry.get("protein_g"), "item_protein_type")
+        fat = _opt_num(entry.get("fat_g"), "item_fat_type")
+        carbs = _opt_num(entry.get("carbs_g"), "item_carbs_type")
         items.append(
             DigestItem(
                 name=name.strip()[:80],
                 grams=grams,
                 confidence=item_conf,
                 hidden=hidden,
+                kcal=kcal,
+                protein_g=protein,
+                fat_g=fat,
+                carbs_g=carbs,
             )
         )
 
