@@ -16,11 +16,13 @@ from arq.connections import RedisSettings
 
 from calsnap.bot.config import load_settings
 from calsnap.payments.reconcile import reconcile_loop, reconcile_once
+from calsnap.reminders_job import reminders_job
 from calsnap.worker import analyze_photo, analyze_voice
 
 logger = logging.getLogger(__name__)
 
 RECONCILE_MINUTES = frozenset(range(0, 60, 5))
+REMINDER_MINUTES = {0, 15, 30, 45}
 
 
 async def startup(ctx) -> None:
@@ -57,11 +59,15 @@ async def reconcile_job(ctx) -> dict:
 
 def build_worker(redis_url: str) -> Worker:
     return Worker(
-        functions=[analyze_photo, analyze_voice, reconcile_job],
+        functions=[analyze_photo, analyze_voice, reconcile_job,
+                   reminders_job],
         redis_settings=RedisSettings.from_url(redis_url),
         on_startup=startup,
         on_shutdown=shutdown,
-        cron_jobs=[arq_cron(reconcile_job, minute=set(RECONCILE_MINUTES))],
+        cron_jobs=[
+            arq_cron(reconcile_job, minute=set(RECONCILE_MINUTES)),
+            arq_cron(reminders_job, minute=set(REMINDER_MINUTES)),
+        ],
         max_jobs=8,
         job_timeout=120,
     )

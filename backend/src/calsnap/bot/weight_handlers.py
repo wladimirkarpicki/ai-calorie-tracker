@@ -80,6 +80,59 @@ def build_weight_router(repo_factory) -> Router:
             f"weeks off target: {trend['weeks_off_target']}\n"
             f"{payload['adjustment']['reason']}")
 
+    @router.message(Command("reminders"))
+    async def cmd_reminders(message: Message) -> None:
+        """Включение/выключение и время напоминаний."""
+        text = (message.text or "").strip()
+        parts = text.split()
+        async with repo_factory() as repo:
+            lang = repo.lang_of(message.from_user.id)
+            if len(parts) == 1:
+                if lang == "ru":
+                    await message.answer(
+                        "Напоминания: напомню, если с утра ничего не "
+                        "записано.\n\n"
+                        "/reminders on - включить (по умолчанию 12:00)\n"
+                        "/reminders 13:30 - сменить время\n"
+                        "/reminders off - выключить")
+                else:
+                    await message.answer(
+                        "Reminders: I nudge you if nothing is logged since "
+                        "the morning.\n\n"
+                        "/reminders on - switch on (default 12:00)\n"
+                        "/reminders 13:30 - change time\n"
+                        "/reminders off - switch off")
+                return
+            arg = parts[1].lower()
+            if arg in ("on", "вкл", "включить"):
+                await repo.set_reminder(message.from_user.id, True)
+                await repo.session.commit()
+                await message.answer("Напоминания включены."
+                                     if lang == "ru"
+                                     else "Reminders switched on.")
+            elif arg in ("off", "выкл", "выключить"):
+                await repo.set_reminder(message.from_user.id, False)
+                await repo.session.commit()
+                await message.answer("Напоминания выключены."
+                                     if lang == "ru"
+                                     else "Reminders switched off.")
+            else:
+                hh, _, mm = arg.partition(":")
+                if hh.isdigit() and mm.isdigit() and 0 <= int(hh) < 24 \
+                        and 0 <= int(mm) < 60:
+                    hhmm = f"{int(hh):02d}:{int(mm):02d}"
+                    await repo.set_reminder(message.from_user.id, True,
+                                           hhmm)
+                    await repo.session.commit()
+                    await message.answer(
+                        f"Буду напоминать в {hhmm}."
+                        if lang == "ru" else f"I will remind at {hhmm}.")
+                else:
+                    await message.answer(
+                        "Не понял время. Пример: /reminders 13:30"
+                        if lang == "ru"
+                        else "Could not parse. Example: /reminders 13:30")
+
     @router.message(Command("week"))
     async def cmd_week(message: Message) -> None:
         """Недельный отчёт и задачи от диетолога."""

@@ -42,6 +42,10 @@ class User(Base):
     consent_pd_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     consent_photo_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
+    reminders_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    reminder_time: Mapped[str] = mapped_column(String(5), default="12:00")
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True))
 
     meals: Mapped[list[Meal]] = relationship(back_populates="user",
                                                cascade="all, delete-orphan")

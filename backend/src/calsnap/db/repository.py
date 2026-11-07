@@ -422,6 +422,51 @@ class Repository:
             )
         return result.rowcount or 0
 
+    async def set_reminder(self, user_id: int, enabled: bool,
+                          hhmm: str = "12:00") -> None:
+        user = await self.get_or_create_user(user_id)
+        user.reminders_enabled = enabled
+        user.reminder_time = hhmm
+        await self.session.flush()
+
+    async def set_reminder_sent(self, user_id: int) -> None:
+        user = await self.get_or_create_user(user_id)
+        user.reminder_sent_at = datetime.now(UTC)
+        await self.session.flush()
+
+    async def reminder_candidates(self, hhmm: str, enabled: bool = True):
+        from sqlalchemy import and_
+
+        result = await self.session.execute(
+            select(User).where(
+                and_(User.reminders_enabled == enabled,
+                     User.reminder_time == hhmm,
+                     User.is_blocked == False)))  # noqa: E712
+        return list(result.scalars().all())
+
+    async def _all_users_with_reminders(self):
+        from sqlalchemy import and_
+
+        result = await self.session.execute(
+            select(User).where(
+                and_(User.reminders_enabled == True,  # noqa: E712
+                     User.is_blocked == False)))  # noqa: E712
+        return list(result.scalars().all())
+
+    async def logged_after(self, user_id: int, hour: int) -> bool:
+        """Есть ли записи за сегодня после указанного часа (локального)."""
+
+        user = await self.get_or_create_user(user_id)
+        today = date.today()
+        day_start, _ = self._local_bounds(user, today)
+        threshold = day_start + timedelta(hours=hour)
+        result = await self.session.execute(
+            select(func.count(Meal.id)).where(
+                Meal.user_id == user_id,
+                Meal.status != "deleted",
+                Meal.eaten_at >= threshold))
+        return (result.scalar() or 0) > 0
+
     async def request_delete(self, user_id: int) -> None:
         user = await self.get_or_create_user(user_id)
         user.is_blocked = True
