@@ -108,3 +108,45 @@ export function apiVerifyTonInvoice(reference: string): Promise<{ outcome: strin
     body: JSON.stringify({ reference }),
   });
 }
+
+export interface WeeklyPayload {
+  avg_kcal: number;
+  norm_kcal: number;
+  days_full: number;
+  days_total: number;
+  days_in_goal: number;
+  avg_protein_g: number;
+  protein_goal_g: number;
+  best_streak: number;
+  tasks: { code: string; text: string }[];
+  disclaimer: string;
+}
+
+export interface WeightTrendPayload {
+  points: number;
+  last_kg: number | null;
+  trend: {
+    weekly_change_pct: number;
+    weekly_change_kg: number;
+    weeks_off_target: number;
+    direction: string;
+  };
+  adjustment: { apply: boolean; factor: number; reason: string };
+  advice: { code: string; text: string }[];
+  disclaimer: string;
+}
+
+export function apiWeekly(): Promise<WeeklyPayload> {
+  return call<WeeklyPayload>("/api/weekly");
+}
+
+export function apiWeightTrend(): Promise<WeightTrendPayload> {
+  return call<WeightTrendPayload>("/api/weight/trend");
+}
+
+export function apiAddWeight(kg: number): Promise<WeightTrendPayload> {
+  return call<WeightTrendPayload>("/api/weight", {
+    method: "POST",
+    body: JSON.stringify({ kg }),
+  });
+}

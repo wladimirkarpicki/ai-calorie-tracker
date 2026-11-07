@@ -66,6 +66,30 @@ export function IconEdit({ size = 16 }: IconProps) {
   );
 }
 
+export function IconArrowDown({ size = 16 }: IconProps) {
+  return (
+    <svg {...base(size)}>
+      <path d="M12 5v14M6 13l6 6 6-6" />
+    </svg>
+  );
+}
+
+export function IconArrowUp({ size = 16 }: IconProps) {
+  return (
+    <svg {...base(size)}>
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </svg>
+  );
+}
+
+export function IconArrowFlat({ size = 16 }: IconProps) {
+  return (
+    <svg {...base(size)}>
+      <path d="M5 12h14" />
+    </svg>
+  );
+}
+
 export function IconChart({ size = 20 }: IconProps) {
   return (
     <svg {...base(size)}>

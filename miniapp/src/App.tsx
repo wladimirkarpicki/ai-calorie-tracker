@@ -7,6 +7,8 @@ import { ProfileScreen } from "./screens/ProfileScreen";
 import { PaywallScreen } from "./screens/PaywallScreen";
 import { AddMealScreen } from "./screens/AddMealScreen";
 import { AdviceScreen } from "./screens/AdviceScreen";
+import { WeekScreen } from "./screens/WeekScreen";
+import { WeightScreen } from "./screens/WeightScreen";
 import { IconCamera, IconChart, IconPlus, IconUser } from "./components/icons";
 import { detectLang, type Lang } from "./i18n";import { applyTheme, initTelegram, webApp } from "./telegram";
 import type { TodayPayload } from "./api";
@@ -66,6 +68,8 @@ export default function App() {
         />
       ) : null}
       {screen === "add" ? <AddMealScreen lang={lang} /> : null}
+      {screen === "week" ? <WeekScreen lang={lang} /> : null}
+      {screen === "weight" ? <WeightScreen lang={lang} /> : null}
       {screen === "advice" ? <AdviceScreen lang={lang} /> : null}
       {screen === "stats" ? <StatsScreen lang={lang} /> : null}
       {screen === "profile" ? (
@@ -98,6 +102,20 @@ export default function App() {
           onClick={() => setScreen("add")}>
           <IconPlus />
           {lang === "ru" ? "Добавить" : "Add"}
+        </button>
+        <button type="button"
+          className={`nav__item${screen === "week" ? " nav__item--selected" : ""}`}
+          aria-current={screen === "week" ? "page" : undefined}
+          onClick={() => setScreen("week")}>
+          <IconChart />
+          {lang === "ru" ? "Неделя" : "Week"}
+        </button>
+        <button type="button"
+          className={`nav__item${screen === "weight" ? " nav__item--selected" : ""}`}
+          aria-current={screen === "weight" ? "page" : undefined}
+          onClick={() => setScreen("weight")}>
+          <IconUser />
+          {lang === "ru" ? "Вес" : "Weight"}
         </button>
         <button type="button"
           className={`nav__item${screen === "advice" ? " nav__item--selected" : ""}`}

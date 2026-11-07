@@ -86,6 +86,35 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
                      repo: Repository = Depends(get_repo)) -> dict:
         return await repo.advice_payload(user.id, user.lang)
 
+    @app.get("/api/weekly")
+    async def weekly(user: AuthUser = Depends(auth),
+                     repo: Repository = Depends(get_repo)) -> dict:
+        return await repo.weekly_payload(user.id, user.lang)
+
+    @app.get("/api/weight/trend")
+    async def weight_trend(user: AuthUser = Depends(auth),
+                          repo: Repository = Depends(get_repo)) -> dict:
+        return await repo.weight_trend_payload(user.id, user.lang)
+
+    @app.post("/api/weight")
+    async def add_weight(payload: dict,
+                        user: AuthUser = Depends(auth),
+                        repo: Repository = Depends(get_repo)) -> dict:
+        kg = payload.get("kg")
+        if kg is None:
+            raise HTTPException(status_code=400, detail="kg is required")
+        try:
+            kg = float(kg)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400,
+                                detail="kg must be a number") from None
+        if not (30 <= kg <= 300):
+            raise HTTPException(status_code=400,
+                                detail="kg must be within 30..300")
+        await repo.add_weight(user.id, kg)
+        await repo.session.commit()
+        return await repo.weight_trend_payload(user.id, user.lang)
+
     @app.post("/api/payments/ton")
     async def create_ton_invoice(payload: dict,
                                  user: AuthUser = Depends(auth),
