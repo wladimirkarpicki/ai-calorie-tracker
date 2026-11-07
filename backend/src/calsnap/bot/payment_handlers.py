@@ -18,9 +18,9 @@ from aiogram.types import (
 from calsnap.bot import i18n
 from calsnap.bot.config import Settings
 from calsnap.bot.handlers import paywall_keyboard
+from calsnap.brand import invoice_title
 from calsnap.payments.base import PaymentEvent, PaymentStatus, PlanKind
 from calsnap.payments.stars import stars_price
-from calsnap.brand import invoice_title
 
 
 def tariff_keyboard(lang: str) -> ReplyKeyboardMarkup:
