@@ -1,0 +1,41 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "plates": [
+    {
+      "variant": 0,
+      "valid_rate": 1.0,
+      "latency_p50": 1.55,
+      "latency_p95": 2.07,
+      "kcal_mean": 275.0,
+      "kcal_stdev": 35.0,
+      "fail_reason": null
+    },
+    {
+      "variant": 1,
+      "valid_rate": 1.0,
+      "latency_p50": 1.74,
+      "latency_p95": 1.9,
+      "kcal_mean": 325.0,
+      "kcal_stdev": 35.0,
+      "fail_reason": null
+    },
+    {
+      "variant": 2,
+      "valid_rate": 1.0,
+      "latency_p50": 1.6,
+      "latency_p95": 1.88,
+      "kcal_mean": 225.0,
+      "kcal_stdev": 0.0,
+      "fail_reason": null
+    },
+    {
+      "variant": 3,
+      "valid_rate": 1.0,
+      "latency_p50": 1.51,
+      "latency_p95": 2.15,
+      "kcal_mean": 150.0,
+      "kcal_stdev": 0.0,
+      "fail_reason": null
+    }
+  ]
+}
