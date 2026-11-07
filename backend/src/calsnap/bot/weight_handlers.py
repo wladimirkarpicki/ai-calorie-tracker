@@ -80,4 +80,37 @@ def build_weight_router(repo_factory) -> Router:
             f"weeks off target: {trend['weeks_off_target']}\n"
             f"{payload['adjustment']['reason']}")
 
+    @router.message(Command("week"))
+    async def cmd_week(message: Message) -> None:
+        """Недельный отчёт и задачи от диетолога."""
+        async with repo_factory() as repo:
+            lang = repo.lang_of(message.from_user.id)
+            payload = await repo.weekly_payload(message.from_user.id, lang)
+        lines = [
+            "Неделя: средние {a} ккал/день при норме {n}".format(
+                a=int(payload["avg_kcal"]), n=payload["norm_kcal"])
+            if lang == "ru" else
+            "Week: {a} kcal/day average vs norm {n}".format(
+                a=int(payload["avg_kcal"]), n=payload["norm_kcal"]),
+            "Дней с записями: {d}/{t}, дней в цели: {g}, лучшая серия: "
+            "{s}".format(d=payload["days_full"], t=payload["days_total"],
+                        g=payload["days_in_goal"], s=payload["best_streak"])
+            if lang == "ru" else
+            "Logged days: {d}/{t}, in goal: {g}, best streak: "
+            "{s}".format(d=payload["days_full"], t=payload["days_total"],
+                        g=payload["days_in_goal"], s=payload["best_streak"]),
+            "Белок в среднем: {p} г (цель {q} г)".format(
+                p=int(payload["avg_protein_g"]), q=int(payload["protein_goal_g"]))
+            if lang == "ru" else
+            "Average protein: {p} g (goal {q} g)".format(
+                p=int(payload["avg_protein_g"]), q=int(payload["protein_goal_g"])),
+        ]
+        if payload["tasks"]:
+            lines.append("Задачи на неделю:" if lang == "ru"
+                         else "Goals for the week:")
+            for task in payload["tasks"]:
+                lines.append(f"- {task['text']}")
+        lines.append(payload["disclaimer"])
+        await message.answer("\n".join(lines))
+
     return router

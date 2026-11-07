@@ -92,3 +92,33 @@ async def test_weight_trend_english(repo):
     payload = await repo.weight_trend_payload(5, "en")
     assert "Weight estimate, not medical advice." in payload["disclaimer"]
     assert payload["advice"][0]["code"] == "weight_no_data"
+
+
+@pytest.mark.asyncio
+async def test_weekly_payload_empty(repo):
+    """Пустая неделя: задача - записывать приёмы."""
+    payload = await repo.weekly_payload(10, "ru")
+    assert payload["days_full"] == 0
+    assert payload["tasks"][0]["code"] == "task_log_more"
+    assert "не медицинский" in payload["disclaimer"].lower()
+
+
+@pytest.mark.asyncio
+async def test_weekly_payload_with_meals(repo):
+    """После приёмов недельный отчёт считает средние и белок."""
+    await repo.set_profile(11, sex="male", age=30, height_cm=180,
+                           weight_kg=80, activity="sedentary",
+                           goal="weight_loss")
+    from calsnap.core.digest import parse_digest
+
+    digest = parse_digest({"dish": "Плов", "total_grams": 320,
+                           "confidence": 0.7,
+                           "items": [{"name": "рис", "grams": 200,
+                                      "confidence": 0.8}],
+                           "range_pct": 15})
+    await repo.save_meal_from_digest(11, digest, "test:free")
+    await repo.session.commit()
+    payload = await repo.weekly_payload(11, "ru")
+    assert payload["days_full"] == 1
+    assert payload["avg_kcal"] > 0
+    assert payload["protein_goal_g"] == 128      # 1.6 г на кг при 80 кг

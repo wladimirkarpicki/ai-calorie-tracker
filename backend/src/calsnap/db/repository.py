@@ -19,6 +19,8 @@ from sqlalchemy.orm import selectinload
 from calsnap.core.digest import Digest, DigestError
 from calsnap.core.limits import FREE_DAILY_LIMIT, PRO_FAIR_USE_DAILY
 from calsnap.core.norm import Profile, daily_norm_kcal
+from calsnap.core.weekly import DayFact, analyze_week, task_texts
+from calsnap.core.weights import WeightPoint
 from calsnap.db.models import (
     DailyRollup,
     Meal,
@@ -447,7 +449,7 @@ class Repository:
         return existing
 
     async def weight_points(self, user_id: int, days: int = 30) -> list:
-        from calsnap.core.weights import WeightPoint
+
 
         since = date.today() - timedelta(days=days)
         result = await self.session.execute(
@@ -457,6 +459,46 @@ class Repository:
         )
         return [WeightPoint(day=w.day, kg=float(w.kg))
                 for w in result.scalars().all()]
+
+    async def weekly_payload(self, user_id: int, lang: str) -> dict:
+        """Недельный отчёт и задачи (ядро «диетолога»)."""
+
+        user = await self.get_or_create_user(user_id)
+        norm = user.norm_kcal or 2000
+        goal = user.goal or "maintain"
+        weight = float(user.weight_kg or 70)
+        days = []
+        for offset in range(6, -1, -1):
+            day = date.today() - timedelta(days=offset)
+            meals = await self._day_meals(user, day)
+            kcal = sum(((m.kcal_min or 0) + (m.kcal_max or 0)) / 2
+                       for m in meals)
+            days.append(DayFact(
+                day=day.isoformat(),
+                kcal=kcal,
+                protein_g=float(sum(m.protein_g or 0 for m in meals)),
+                is_full=bool(meals),
+            ))
+        rep = analyze_week(days, norm_kcal=norm, goal=goal,
+                           weight_kg=weight)
+        tasks = [{"code": c, "text": task_texts(c, rep.protein_goal_g,
+                                                lang)}
+                 for c in rep.codes]
+        return {
+            "week": [d.day for d in days],
+            "norm_kcal": norm,
+            "avg_kcal": rep.avg_kcal,
+            "days_full": rep.days_full,
+            "days_total": rep.days_total,
+            "days_in_goal": rep.days_in_goal,
+            "avg_protein_g": rep.avg_protein_g,
+            "protein_goal_g": rep.protein_goal_g,
+            "best_streak": rep.best_streak,
+            "tasks": tasks,
+            "disclaimer": "Нутриционные рекомендации, не медицинский "
+                          "совет." if lang == "ru" else
+                          "Nutritional advice, not medical advice.",
+        }
 
     async def weight_trend_payload(self, user_id: int, lang: str) -> dict:
         """Тренд веса и рекомендация корректировки нормы."""
