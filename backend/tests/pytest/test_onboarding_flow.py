@@ -192,8 +192,8 @@ async def test_each_step_sends_fresh_keyboard(stack):
     assert [b for r in keyboards[2] for b in r] == ["Пропустить"]  # не пол
     assert set(b for r in keyboards[3] for b in r) == {
         "Сидячий", "Лёгкая", "Умеренная", "Высокая"}
-    assert [b for r in keyboards[4] for b in r] == ["Согласен",
-                                                    "Не согласен"]
+    assert [b for r in keyboards[4] for b in r] == ["Не согласен",
+                                                    "Согласен"]
 
 
 @pytest.mark.asyncio

@@ -67,4 +67,6 @@ jobs:
             --exclude '.git' --exclude 'node_modules' \
             ./ "$DEPLOY_USER@$DEPLOY_HOST:/opt/calsnap-prod/"
           ssh -i ~/.ssh/id_ed25519 "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd /opt/calsnap-prod && IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.yml -f docker-compose.prod.yml pull bot worker api nginx && IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans"
+            "cd /opt/calsnap-prod && IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.yml -f docker-compose.prod.yml pull bot worker api nginx && \
+             IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm bot python -m alembic upgrade head && \
+             IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans"

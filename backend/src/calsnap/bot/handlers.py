@@ -29,6 +29,8 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
         keyboard=[
             [KeyboardButton(text=i18n.t(lang, "menu_today")),
              KeyboardButton(text=i18n.t(lang, "menu_stats"))],
+            [KeyboardButton(text=i18n.t(lang, "menu_week")),
+             KeyboardButton(text=i18n.t(lang, "menu_weight"))],
             [KeyboardButton(text=i18n.t(lang, "menu_profile")),
              KeyboardButton(text=i18n.t(lang, "menu_tariff"))],
         ],
@@ -151,6 +153,45 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
             lang = repo.lang_of(message.from_user.id)
             text = await repo.render_today(message.from_user.id, lang)
         await message.answer(text, reply_markup=main_keyboard(lang))
+
+    @router.message(F.text.in_(i18n_texts(("menu_week",))))
+    async def cmd_week_btn(message: Message) -> None:
+        async with repo_factory() as repo:
+            lang = repo.lang_of(message.from_user.id)
+            payload = await repo.weekly_payload(message.from_user.id, lang)
+        lines = [
+            (f"Средние {int(payload['avg_kcal'])} ккал/день при норме "
+             f"{payload['norm_kcal']}" if lang == "ru" else
+             f"Average {int(payload['avg_kcal'])} kcal/day vs norm "
+             f"{payload['norm_kcal']}"),
+            (f"Дней с записями: {payload['days_full']}/{payload['days_total']}"
+             if lang == "ru" else
+             f"Logged days: {payload['days_full']}/{payload['days_total']}"),
+        ]
+        for task in payload["tasks"]:
+            lines.append(f"- {task['text']}")
+        await message.answer("\n".join(lines))
+
+    @router.message(F.text.in_(i18n_texts(("menu_weight",))))
+    async def cmd_weight_btn(message: Message) -> None:
+        async with repo_factory() as repo:
+            lang = repo.lang_of(message.from_user.id)
+            payload = await repo.weight_trend_payload(message.from_user.id,
+                                                     lang)
+        if payload["points"] < 2:
+            hint = ("Запиши вес: /weight 82.5"
+                    if lang == "ru" else "Log weight: /weight 82.5")
+            await message.answer(hint)
+            return
+        trend = payload["trend"]
+        await message.answer(
+            f"Последний вес: {payload['last_kg']:.1f} кг\n"
+            f"Тренд: {trend['weekly_change_pct']:+.2f}% за неделю\n"
+            f"{payload['adjustment']['reason']}"
+            if lang == "ru" else
+            f"Last weight: {payload['last_kg']:.1f} kg\n"
+            f"Trend: {trend['weekly_change_pct']:+.2f}% this week\n"
+            f"{payload['adjustment']['reason']}")
 
     @router.message(Command("advice"))
     @router.message(F.text.in_(i18n_texts(("menu_advice",))))

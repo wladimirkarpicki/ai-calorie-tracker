@@ -88,4 +88,6 @@ jobs:
           rsync -az -e "ssh -i ~/.ssh/id_ed25519" \
             miniapp/dist/ "$DEPLOY_USER@$DEPLOY_HOST:/opt/calsnap-test/miniapp/dist/"
           ssh -i ~/.ssh/id_ed25519 "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd /opt/calsnap-test && IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.yml -f docker-compose.test.yml pull bot worker api && IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --remove-orphans"
+            "cd /opt/calsnap-test && IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.yml -f docker-compose.test.yml pull bot worker api && \
+             IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm bot python -m alembic upgrade head && \
+             IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --remove-orphans"

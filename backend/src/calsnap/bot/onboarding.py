@@ -98,9 +98,11 @@ def build_onboarding_router(settings, repo_factory) -> Router:
         )
 
     def consent_keyboard(lang: str) -> ReplyKeyboardMarkup:
+        # "Не согласен" слева: отрицательный вариант не должен выглядеть
+        # как основное действие
         return ReplyKeyboardMarkup(
-            keyboard=[[KeyboardButton(text=key(lang, "consent_agree")),
-                       KeyboardButton(text=key(lang, "consent_deny"))]],
+            keyboard=[[KeyboardButton(text=key(lang, "consent_deny")),
+                       KeyboardButton(text=key(lang, "consent_agree"))]],
             resize_keyboard=True,
         )
 

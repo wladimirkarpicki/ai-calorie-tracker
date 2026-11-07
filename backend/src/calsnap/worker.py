@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import logging
 import os as _os
@@ -76,7 +77,9 @@ async def _analyze_with_fallback(image_bytes: bytes, system_prompt: str,
     from calsnap.vision.nvidia import NvidiaVisionClient, NvidiaVisionError
 
     primary = getattr(settings, "vision_provider", "google")
-    order = [primary] + [p for p in ("google", "nvidia", "openrouter")
+    # Платный фолбэк (OpenRouter) по решению заказчика отключён:
+    # работаем с Google free tier, резерв - NVIDIA.
+    order = [primary] + [p for p in ("google", "nvidia")
                          if p != primary]
 
     seen: list[str] = []
@@ -88,19 +91,24 @@ async def _analyze_with_fallback(image_bytes: bytes, system_prompt: str,
                 "gemini-3.8-flash",
                 "gemini-flash-lite-latest",
             )
+            # transient-сбои сети/лимитов - норма: повторяем каждую модель
+            attempts = 2
             for model in dict.fromkeys(models):
-                label = f"google:{model}"
-                seen.append(label)
-                client = GoogleVisionClient(
-                    api_key=settings.google_ai_studio_key, model=model)
-                try:
-                    result = client.analyze(image_bytes, system_prompt)
-                    return VisionResult(digest=result.digest,
-                                        model=result.model)
-                except GoogleVisionError as exc:
-                    last_error = exc
-                    logger.warning("vision %s failed: %s", label, exc)
-                    continue
+                for attempt in range(1, attempts + 1):
+                    label = f"google:{model}#{attempt}"
+                    seen.append(label)
+                    client = GoogleVisionClient(
+                        api_key=settings.google_ai_studio_key, model=model)
+                    try:
+                        result = client.analyze(image_bytes, system_prompt)
+                        return VisionResult(digest=result.digest,
+                                            model=result.model)
+                    except GoogleVisionError as exc:
+                        last_error = exc
+                        logger.warning("vision %s failed: %s", label, exc)
+                        if attempt < attempts:
+                            await asyncio.sleep(0.5 * attempt)
+                        continue
         elif provider == "nvidia":
             label = "nvidia:llama-3.2-90b-vision"
             seen.append(label)

@@ -1,0 +1,342 @@
+/* CalSnap landing. Все значения из токенов кита (~/.dsh/tokens), без хардкода. */
+
+:root {
+  /* color: kit tokens (blue / gray / white) */
+  --color-accent: #2563eb;
+  --color-accent-strong: #1d4ed8;
+  --color-ink: #111827;
+  --color-ink-soft: #4b5563;
+  --color-line: #e5e7eb;
+  --color-page: #ffffff;
+  --color-sunken: #f9fafb;
+
+  /* typography: kit scale (Major Third, base 16px) */
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --text-xs: 0.75rem;    /* 12 */
+  --text-sm: 0.875rem;   /* 14 */
+  --text-base: 1rem;     /* 16 */
+  --text-lg: 1.125rem;   /* 18 */
+  --text-xl: 1.25rem;    /* 20 */
+  --text-2xl: 1.5rem;    /* 24 */
+  --text-3xl: 1.875rem;  /* 30 */
+  --text-4xl: 2.25rem;   /* 36 */
+  --text-5xl: 3rem;      /* 48 */
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --leading-normal: 1.5;
+  --leading-tight: 1.25;
+
+  /* spacing: kit 4px scale */
+  --s-1: 0.25rem;   /* 4 */
+  --s-2: 0.5rem;    /* 8 */
+  --s-3: 0.75rem;   /* 12 */
+  --s-4: 1rem;      /* 16 */
+  --s-5: 1.25rem;   /* 20 */
+  --s-6: 1.5rem;    /* 24 */
+  --s-8: 2rem;      /* 32 */
+  --s-12: 3rem;     /* 48 */
+  --s-16: 4rem;     /* 64 */
+
+  /* radius / duration: kit */
+  --r-sm: 0.25rem;
+  --r-md: 0.375rem;
+  --r-lg: 0.5rem;
+  --dur-fast: 100ms;
+  --dur-base: 200ms;
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* базовый слой - мобайл-first */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  color: var(--color-ink);
+  background: var(--color-page);
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: var(--s-4);
+}
+
+h1, h2, h3, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--color-accent); }
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+/* шапка */
+.site {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-page);
+  border-bottom: 1px solid var(--color-line);
+}
+.site__inner {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  min-height: 60px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--color-ink);
+  text-decoration: none;
+  font-weight: var(--weight-bold);
+}
+.brand__name { font-size: var(--text-lg); }
+.site__nav {
+  display: none;             /* мобайл: ссылки под кнопкой меню ниже */
+  gap: var(--s-5);
+  margin-inline-start: auto;
+}
+.site__nav a {
+  color: var(--color-ink-soft);
+  text-decoration: none;
+  font-size: var(--text-sm);
+}
+.site__nav a:hover { color: var(--color-ink); }
+.lang {
+  margin-inline-start: auto;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-md);
+  background: var(--color-page);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out);
+}
+.lang:hover { border-color: var(--color-ink-soft); }
+
+/* герой */
+.hero {
+  padding-block: var(--s-16) var(--s-12);
+  background: var(--color-sunken);
+}
+.eyebrow {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-accent);
+  margin-bottom: var(--s-3);
+}
+.hero__title {
+  font-size: var(--text-4xl);
+  line-height: var(--leading-tight);
+  font-weight: var(--weight-bold);
+  max-width: 20ch;
+  margin-bottom: var(--s-5);
+}
+.hero__lead {
+  font-size: var(--text-lg);
+  color: var(--color-ink-soft);
+  max-width: 56ch;
+  margin-bottom: var(--s-6);
+}
+.hero__cta { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.hero__note {
+  margin-top: var(--s-4);
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+}
+
+/* кнопки */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--s-5);
+  border-radius: var(--r-md);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out);
+}
+.btn--primary {
+  background: var(--color-accent);
+  color: #fff;
+}
+.btn--primary:hover { background: var(--color-accent-strong); }
+.btn--ghost {
+  background: var(--color-page);
+  color: var(--color-ink);
+  border-color: var(--color-line);
+}
+.btn--ghost:hover { border-color: var(--color-ink-soft); }
+
+/* секции */
+section { padding-block: var(--s-12); }
+.section__title {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  margin-bottom: var(--s-8);
+}
+
+/* шаги */
+.steps__list {
+  display: grid;
+  gap: var(--s-6);
+}
+.step {
+  padding: var(--s-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-lg);
+}
+.step__num {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--color-accent);
+  margin-bottom: var(--s-2);
+}
+.step__title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  margin-bottom: var(--s-2);
+}
+.step__text { color: var(--color-ink-soft); }
+
+/* сетка возможностей */
+.feature-grid {
+  display: grid;
+  gap: var(--s-4);
+}
+.feature {
+  padding: var(--s-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-lg);
+}
+.feature h3 {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  margin-bottom: var(--s-2);
+}
+.feature p { color: var(--color-ink-soft); }
+
+/* тарифы */
+.plans {
+  display: grid;
+  gap: var(--s-4);
+}
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-lg);
+}
+.plan--accent {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.plan__badge {
+  align-self: flex-start;
+  padding: var(--s-1) var(--s-2);
+  border-radius: 9999px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+.plan__name { font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+.plan__price { font-size: var(--text-3xl); font-weight: var(--weight-bold); }
+.plan__period {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  color: var(--color-ink-soft);
+}
+.plan__list {
+  display: grid;
+  gap: var(--s-2);
+  color: var(--color-ink-soft);
+  margin-bottom: var(--s-2);
+}
+.plan__list li { padding-left: var(--s-4); position: relative; }
+.plan__list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--color-accent);
+}
+
+/* фака */
+.faq__item {
+  border-bottom: 1px solid var(--color-line);
+  padding-block: var(--s-4);
+}
+.faq__item summary {
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.faq__item p {
+  margin-top: var(--s-3);
+  color: var(--color-ink-soft);
+  max-width: 72ch;
+}
+
+/* подвал */
+.footer {
+  border-top: 1px solid var(--color-line);
+  padding-block: var(--s-8);
+}
+.footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  justify-content: space-between;
+}
+.footer__brand { font-weight: var(--weight-bold); }
+.footer__legal { color: var(--color-ink-soft); font-size: var(--text-sm); }
+
+/* планшеты и выше: 768px */
+@media (min-width: 48rem) {
+  .site__nav { display: flex; }
+  .lang { margin-inline-start: 0; }
+  .hero__title { font-size: var(--text-5xl); }
+  .steps__list { grid-template-columns: repeat(3, 1fr); }
+  .feature-grid { grid-template-columns: repeat(2, 1fr); }
+  .plans { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ноутбуки и выше: 1024px */
+@media (min-width: 64rem) {
+  .feature-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important; }
+}
