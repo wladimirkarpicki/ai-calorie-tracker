@@ -25,6 +25,20 @@ class AuthUser(BaseModel):
     lang: str = "ru"
 
 
+def _digest_dict(digest) -> dict:
+    return {
+        "dish": digest.dish,
+        "total_grams": digest.total_grams,
+        "confidence": digest.confidence,
+        "items": [{"name": i.name, "grams": i.grams,
+                   "confidence": i.confidence, "hidden": i.hidden}
+                  for i in digest.items],
+        "alcohol_grams": digest.alcohol_grams,
+        "range_pct": digest.range_pct,
+        "portion_note": digest.portion_note,
+    }
+
+
 def require_user(x_telegram_init_data: str = Header(default=""),
                  settings=None) -> AuthUser:
     if not x_telegram_init_data:
@@ -190,7 +204,7 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
 
         text = str(payload.get("text", ""))
         try:
-            digest = parse_text_meal(
+            digest = await parse_text_meal(
                 text=text, lang=user.lang,
                 chain=settings.vision_chain,
                 client=http_client,
@@ -199,17 +213,53 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         except Exception as exc:
             raise HTTPException(status_code=422,
                                 detail=f"cannot parse text: {exc}") from exc
-        return {"digest": {
-            "dish": digest.dish,
-            "total_grams": digest.total_grams,
-            "confidence": digest.confidence,
-            "items": [{"name": i.name, "grams": i.grams,
-                       "confidence": i.confidence, "hidden": i.hidden}
-                      for i in digest.items],
-            "alcohol_grams": digest.alcohol_grams,
-            "range_pct": digest.range_pct,
-            "portion_note": digest.portion_note,
-        }}
+        return {"digest": _digest_dict(digest)}
+
+    @app.post("/api/meals/text/save")
+    async def meal_from_text_save(payload: dict,
+                                  user: AuthUser = Depends(auth),
+                                  repo: Repository = Depends(get_repo)) -> dict:
+        """Текст -> дигест -> запись приёма."""
+        from calsnap.vision.text import parse_text_meal
+
+        text = str(payload.get("text", ""))
+        try:
+            digest = await parse_text_meal(
+                text=text, lang=user.lang,
+                chain=settings.vision_chain,
+                client=http_client,
+                api_key=settings.openrouter_api_key,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=422,
+                                detail=f"cannot parse text: {exc}") from exc
+        meal_id = await repo.save_meal_from_digest(
+            user.id, digest, "text-chain", source_override="text")
+        await repo.session.commit()
+        return {"meal_id": meal_id, "dish": digest.dish}
+
+    @app.post("/api/meals/barcode/save")
+    async def meal_from_barcode_save(payload: dict,
+                                      user: AuthUser = Depends(auth),
+                                      repo: Repository = Depends(get_repo)) -> dict:
+        """Штрихкод -> продукт -> запись приёма."""
+        from calsnap.bot.meal_handlers import _save_product_meal
+        from calsnap.core.barcode import BarcodeLookup
+
+        barcode = str(payload.get("barcode", ""))
+        grams = payload.get("grams") or 100
+        product = BarcodeLookup().lookup(barcode)
+        if product is None:
+            raise HTTPException(status_code=404, detail="product not found")
+        try:
+            grams = float(grams)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400,
+                                detail="grams must be a number") from None
+        meal_id = await _save_product_meal(repo, user.id, product, grams)
+        await repo.session.commit()
+        return {"meal_id": meal_id, "name": product.name,
+                "grams": grams, "source": product.source}
 
     @app.post("/webhook/cryptomus")
     async def cryptomus_webhook(request: Request,

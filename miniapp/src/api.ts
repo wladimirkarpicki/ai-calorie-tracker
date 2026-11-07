@@ -150,3 +150,17 @@ export function apiAddWeight(kg: number): Promise<WeightTrendPayload> {
     body: JSON.stringify({ kg }),
   });
 }
+
+export function apiSaveText(text: string): Promise<{ meal_id: number; dish: string }> {
+  return call<{ meal_id: number; dish: string }>("/api/meals/text/save", {
+    method: "POST",
+    body: JSON.stringify({ text }),
+  });
+}
+
+export function apiSaveBarcode(barcode: string, grams = 100) {
+  return call<{ meal_id: number; name: string; grams: number; source: string }>(
+    "/api/meals/barcode/save",
+    { method: "POST", body: JSON.stringify({ barcode, grams }) },
+  );
+}

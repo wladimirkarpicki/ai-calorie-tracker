@@ -6,6 +6,7 @@ import { Button } from "../components/controls";
 import { Card } from "../components/data";
 import { IconCamera } from "../components/icons";
 import { translate, type Lang, type TKey } from "../i18n";
+import { apiSaveBarcode, apiSaveText } from "../api";
 
 interface DigestItem { name: string; grams: number; confidence: number; hidden: boolean }
 
@@ -51,11 +52,24 @@ export function AddMealScreen({ lang }: { lang: Lang }) {
     }
   }
 
+  async function saveText() {
+    setStatus("loading");
+    try {
+      await apiSaveText(text);
+      setStatus("done");
+      setDigest(null);
+      setText("");
+    } catch {
+      setStatus("error");
+    }
+  }
+
   async function saveBarcode() {
     setStatus("loading");
     try {
-      await apiPost("/api/meals/barcode", { barcode, grams: 100 });
+      await apiSaveBarcode(barcode, 100);
       setStatus("done");
+      setBarcode("");
     } catch {
       setStatus("error");
     }
@@ -99,6 +113,12 @@ export function AddMealScreen({ lang }: { lang: Lang }) {
                   disabled={text.trim().length < 3}>
             {lang === "ru" ? "Распознать" : "Parse"}
           </Button>
+          {digest ? (
+            <Button onClick={saveText} loading={status === "loading"}
+                    full>
+              {lang === "ru" ? "Записать приём" : "Save meal"}
+            </Button>
+          ) : null}
         </Card>
       ) : (
         <Card>

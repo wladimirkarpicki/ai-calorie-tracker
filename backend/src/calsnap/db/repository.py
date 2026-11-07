@@ -110,10 +110,11 @@ class Repository:
 
     # ---------- приёмы ----------
 
-    async def save_meal_from_digest(self, user_id: int, digest: Digest,
-                                    model: str, photo_file_id: str | None = None,
-                                    photo_ttl_hours: int = 24,
-                                    drop_photo_immediately: bool = False) -> int:
+    async def save_meal_from_digest(
+            self, user_id: int, digest: Digest, model: str,
+            photo_file_id: str | None = None, photo_ttl_hours: int = 24,
+            drop_photo_immediately: bool = False,
+            source_override: str | None = None) -> int:
         from calsnap.bot.format import digest_energy
 
         user = await self.get_or_create_user(user_id)
@@ -134,7 +135,7 @@ class Repository:
             user_id=user.id,
             eaten_at=now,
             meal_type="snack",
-            source="photo",
+            source=source_override or "photo",
             photo_file_id=None if drop_photo_immediately else photo_file_id,
             photo_expires_at=keep_until,
             status="recognized",
