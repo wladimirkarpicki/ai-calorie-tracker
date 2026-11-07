@@ -55,19 +55,40 @@ def make_logo(bg: tuple[int, int, int]):
     return img
 
 
-def save(img, name: str, size: int) -> None:
+def save(img, name: str, size) -> None:
     from PIL import Image
 
-    img.resize((size, size), Image.LANCZOS).save(OUT / name, format="PNG")
-    print(f"OK {name} ({size}x{size})")
+    if isinstance(size, tuple):
+        img.resize(size, Image.LANCZOS).save(OUT / name, format="PNG")
+        print(f"OK {name} ({size[0]}x{size[1]})")
+    else:
+        img.resize((size, size), Image.LANCZOS).save(OUT / name,
+                                                     format="PNG")
+        print(f"OK {name} ({size}x{size})")
+
+
+def make_banner(img):
+    """Баннер 640x360: квадрат по центру на однотонном фоне.
+
+    Нужен, если BotFather требует размер 640x360 (видео-аватар).
+    """
+    from PIL import Image
+
+    size = (640, 360)
+    square = img.resize((360, 360), Image.LANCZOS)
+    canvas = Image.new("RGB", size, BLUE)
+    canvas.paste(square, ((640 - 360) // 2, 0))
+    return canvas
 
 
 def main() -> int:
     logo = make_logo(BLUE)
     save(logo, "logo-512.png", 512)      # аватар Telegram
+    save(logo, "logo-640.png", 640)      # квадрат под BotFather
     save(logo, "logo-192.png", 192)      # PWA / веб
     save(logo, "logo-64.png", 64)
     save(logo, "logo-32.png", 32)
+    save(make_banner(logo), "logo-640x360.png", (640, 360))
 
     logo_dark = make_logo(BLUE_DARK)
     save(logo_dark, "logo-dark-512.png", 512)
@@ -81,7 +102,9 @@ def main() -> int:
         public / "apple-touch-icon.png")
     print("OK miniapp/public/favicon.png, apple-touch-icon.png")
     print("\nАватарка в Telegram: @BotFather -> /setuserpic -> "
-          "загрузить brand/logo-512.png")
+          "загрузить brand/logo-640.png (квадрат)")
+    print("Если BotFather требует 640x360 (видео-аватар): "
+          "brand/logo-640x360.png")
     return 0
 
 

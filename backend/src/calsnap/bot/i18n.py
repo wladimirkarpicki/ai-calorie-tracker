@@ -128,6 +128,13 @@ RU = {
     ),
     "consent_agree": "Согласен",
     "consent_deny": "Не согласен",
+    "photo_vision_failed": (
+        "Не получилось распознать фото: все провайдеры не ответили.\n"
+        "Это не перегрузка, а одна из причин: лимит бесплатного тарифа, "
+        "гео-блок по IP или отказ модели.\n\n"
+        "Что сделать: пришли фото ещё раз через минуту или напиши блюдо "
+        "текстом (например 'плов 300 г')."
+    ),
 }
 
 EN = {
@@ -251,6 +258,13 @@ EN = {
     ),
     "consent_agree": "Agree",
     "consent_deny": "Do not agree",
+    "photo_vision_failed": (
+        "Could not recognise the photo: no provider answered.\n"
+        "It is not an overload: possible causes are free-tier limits, "
+        "an IP geo-block or a model refusal.\n\n"
+        "What to do: send the photo again in a minute or write the dish "
+        "as text (e.g. 'pilaf 300 g')."
+    ),
 }
 
 SUPPORTED = ("ru", "en")

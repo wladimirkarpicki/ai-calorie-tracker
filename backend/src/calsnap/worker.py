@@ -77,8 +77,9 @@ async def _analyze_with_fallback(image_bytes: bytes, system_prompt: str,
     from calsnap.vision.nvidia import NvidiaVisionClient, NvidiaVisionError
 
     primary = getattr(settings, "vision_provider", "google")
-    # Платный фолбэк (OpenRouter) по решению заказчика отключён:
-    # работаем с Google free tier, резерв - NVIDIA.
+    # Провайдеры: Google free tier - боевой. Платный фолбэк (OpenRouter)
+    # по решению заказчика отключён. NVIDIA NIM оставлен резервом для
+    # тестов (ключ 403 на часть моделей, см. docs/15).
     order = [primary] + [p for p in ("google", "nvidia")
                          if p != primary]
 
@@ -164,26 +165,19 @@ async def analyze_photo(ctx, user_id: int, chat_id: int, message_id: int,
             settings=settings,
             http_client=ctx["http_client"],
         )
-    except (VisionUnavailableError, DigestError) as exc:
+    except VisionUnavailableError as exc:
         logger.warning("vision failed for user %s: %s", user_id, exc)
-        await bot.edit_message_text(
-            chat_id=chat_id,
-            message_id=message_id,
-            text=(
-                "Не получилось распознать фото: все провайдеры не ответили.\n"
-                "Это не перегрузка, а одна из причин: лимит бесплатного "
-                "тарифа, гео-блок по IP или отказ модели.\n\n"
-                "Что сделать: пришли фото ещё раз через минуту или "
-                "напиши блюдо текстом (например 'плов 300 г')."
-                if lang == "ru" else
-                "Could not recognise the photo: no provider answered.\n"
-                "It is not an overload: possible causes are free-tier "
-                "limits, an IP geo-block or a model refusal.\n\n"
-                "What to do: send the photo again in a minute or write "
-                "the dish as text (e.g. 'pilaf 300 g')."
-            ),
-        )
+        text = lang_text(lang, "photo_vision_failed")
+        await bot.edit_message_text(chat_id=chat_id,
+                                    message_id=message_id, text=text)
         return {"status": "failed", "reason": str(exc)}
+    except DigestError as exc:
+        logger.warning("digest failed for user %s: %s", user_id, exc)
+        key = "photo_not_food" if exc.code == "not_food" else "photo_blurry"
+        await bot.edit_message_text(chat_id=chat_id,
+                                    message_id=message_id,
+                                    text=lang_text(lang, key))
+        return {"status": "failed", "reason": exc.code}
 
     from calsnap.bot.format import render_meal_card
 

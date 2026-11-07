@@ -64,7 +64,7 @@ def parse_digest(payload: object) -> Digest:
     dish = dish.strip()[:120]
 
     total_grams = _num(raw.get("total_grams"), "total_grams_type")
-    if not MIN_TOTAL_G <= total_grams <= MAX_TOTAL_G:
+    if total_grams and not MIN_TOTAL_G <= total_grams <= MAX_TOTAL_G:
         raise DigestError(
             "total_grams_range",
             f"total_grams must be within {MIN_TOTAL_G}..{MAX_TOTAL_G}",
@@ -122,7 +122,7 @@ def parse_digest(payload: object) -> Digest:
     if not isinstance(portion_note, str):
         raise DigestError("portion_note_type", "portion_note must be a string")
 
-    return Digest(
+    digest = Digest(
         dish=dish,
         total_grams=total_grams,
         confidence=confidence,
@@ -132,6 +132,21 @@ def parse_digest(payload: object) -> Digest:
         portion_note=portion_note.strip()[:200],
         raw=raw,
     )
+    # модель может не оценить общий вес: берём сумму компонентов,
+    # иначе это "не еда" (отдельная ошибка, не общий сбой)
+    if digest.total_grams < MIN_TOTAL_G:
+        total = items_sum_grams(digest)
+        if total >= MIN_TOTAL_G:
+            digest = Digest(dish=digest.dish, total_grams=total,
+                            confidence=digest.confidence,
+                            items=digest.items,
+                            alcohol_grams=digest.alcohol_grams,
+                            range_pct=digest.range_pct,
+                            portion_note=digest.portion_note,
+                            raw=digest.raw)
+        else:
+            raise DigestError("not_food", "model could not estimate portion")
+    return digest
 
 
 def items_sum_grams(digest: Digest) -> float:
