@@ -18,6 +18,8 @@ from calsnap.bot.config import load_settings
 from calsnap.payments.reconcile import reconcile_loop, reconcile_once
 from calsnap.worker import analyze_photo, analyze_voice
 
+logger = logging.getLogger(__name__)
+
 RECONCILE_MINUTES = frozenset(range(0, 60, 5))
 
 
@@ -42,7 +44,15 @@ async def shutdown(ctx) -> None:
 
 
 async def reconcile_job(ctx) -> dict:
-    return await reconcile_once(ctx["factory"])
+    """Cron: сверка платежей + очистка просроченных ссылок на фото."""
+    stats = await reconcile_once(ctx["factory"])
+    async with ctx["factory"]() as repo:
+        purged = await repo.purge_expired_photos()
+        await repo.session.commit()
+    if purged:
+        logger.info("photo links purged: %s", purged)
+    stats["photos_purged"] = purged
+    return stats
 
 
 def build_worker(redis_url: str) -> Worker:

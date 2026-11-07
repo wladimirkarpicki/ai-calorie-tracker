@@ -1,0 +1,12 @@
+vision google:gemini-3.5-flash-lite failed: invalid digest: total_grams must be within 20..1500
+vision google:gemini-3.8-flash failed: google api failed: HTTP Error 503: Service Unavailable
+vision google:gemini-flash-lite-latest failed: invalid digest: total_grams must be within 20..1500
+vision nvidia:llama-3.2-90b-vision failed: nvidia http 403
+vision openrouter:chain failed: no vision model in the chain answered
+vision failed for user 8088721562: no vision model in the chain answered
+vision google:gemini-3.5-flash-lite failed: invalid digest: total_grams must be within 20..1500
+vision google:gemini-3.8-flash failed: google api failed: HTTP Error 503: Service Unavailable
+vision google:gemini-flash-lite-latest failed: invalid digest: total_grams must be within 20..1500
+vision nvidia:llama-3.2-90b-vision failed: nvidia http 403
+vision openrouter:chain failed: no vision model in the chain answered
+vision failed for user 8088721562: no vision model in the chain answered

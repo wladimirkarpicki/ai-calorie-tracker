@@ -12,14 +12,14 @@ import pytest
 from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.methods.base import TelegramMethod
-from aiogram.types import CallbackQuery, Chat, Message, Update, User
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+from aiogram.types import Chat, Message, Update, User
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calsnap.bot.config import Settings
 from calsnap.bot.handlers import build_router
-from calsnap.bot.i18n import KEYS_RU, KEYS_EN
-from calsnap.bot.onboarding import build_onboarding_router, Onboarding
+from calsnap.bot.i18n import KEYS_EN, KEYS_RU
 from calsnap.bot.meal_handlers import build_meal_router
+from calsnap.bot.onboarding import build_onboarding_router
 from calsnap.db.models import Base
 from calsnap.db.repository import Repository
 
@@ -158,3 +158,59 @@ async def test_i18n_keys_present_both_languages():
                 "activity_high", "onboarding_params", "consent_agree"):
         assert key in KEYS_RU, key
         assert key in KEYS_EN, key
+
+
+@pytest.mark.asyncio
+async def test_each_step_sends_fresh_keyboard(stack):
+    """Каждый шаг задаёт свою клавиатуру: старая не остаётся активной.
+
+    Фиксирует репорт заказщика: после шага активности оставались кнопки
+    "Agree/Do not agree", после шага параметров - кнопки пола.
+    """
+    dp, _ = stack
+    bot = StubBot()
+    steps = ["/start", "Снизить вес", "Мужской", "30 180 80",
+             "Сидячий", "Согласен"]
+    for i, text in enumerate(steps):
+        await dp.feed_update(bot, Update(update_id=i + 1,
+                                         message=make_message(text)))
+    keyboards = []
+    for call in bot.calls:
+        kb = getattr(call, "reply_markup", None)
+        if kb is None:
+            continue
+        if not hasattr(kb, "keyboard"):
+            continue          # ReplyKeyboardRemove и прочее без кнопок
+        rows = [tuple(b.text for b in row) for row in kb.keyboard]
+        keyboards.append(rows)
+    # шаги: цель, пол, параметры, активность, согласие, финал
+    assert len(keyboards) >= 5
+    assert [b for r in keyboards[0] for b in r] == ["Снизить вес",
+                                                    "Поддержать",
+                                                    "Набрать массу"]
+    assert [b for r in keyboards[1] for b in r] == ["Женский", "Мужской"]
+    assert [b for r in keyboards[2] for b in r] == ["Пропустить"]  # не пол
+    assert set(b for r in keyboards[3] for b in r) == {
+        "Сидячий", "Лёгкая", "Умеренная", "Высокая"}
+    assert [b for r in keyboards[4] for b in r] == ["Согласен",
+                                                    "Не согласен"]
+
+
+@pytest.mark.asyncio
+async def test_final_removes_keyboard(stack):
+    """Сообщение с нормой снимает клавиатуру (ReplyKeyboardRemove)."""
+    from aiogram.types import ReplyKeyboardRemove
+
+    dp, _ = stack
+    bot = StubBot()
+    steps = ["/start", "Снизить вес", "Мужской", "30 180 80",
+             "Сидячий", "Согласен"]
+    for i, text in enumerate(steps):
+        await dp.feed_update(bot, Update(update_id=i + 1,
+                                         message=make_message(text)))
+    norm_calls = [c for c in bot.calls
+                  if getattr(c, "text", "").startswith("Готово")]
+    assert norm_calls, "нет финального сообщения с нормой"
+    markup = getattr(norm_calls[-1], "reply_markup", None)
+    assert isinstance(markup, ReplyKeyboardRemove), (
+        "финал должен снимать клавиатуру")

@@ -6,6 +6,8 @@ timestamptz в UTC, день пользователя считается в ег
 
 from __future__ import annotations
 
+# TTL ссылки на фото (0 = снимать сразу после анализа, предпочтение заказчика)
+import os as _os
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -17,8 +19,16 @@ from sqlalchemy.orm import selectinload
 from calsnap.core.digest import Digest, DigestError
 from calsnap.core.limits import FREE_DAILY_LIMIT, PRO_FAIR_USE_DAILY
 from calsnap.core.norm import Profile, daily_norm_kcal
-from calsnap.db.models import DailyRollup, Meal, MealItem, User
+from calsnap.db.models import (
+    DailyRollup,
+    Meal,
+    MealItem,
+    User,
+    Weight,
+)
 from calsnap.db.rollup import MealRow, progress
+
+PHOTO_TTL_HOURS = int(_os.getenv("PHOTO_TTL_HOURS", "0"))
 
 
 @dataclass(frozen=True)
@@ -100,7 +110,8 @@ class Repository:
 
     async def save_meal_from_digest(self, user_id: int, digest: Digest,
                                     model: str, photo_file_id: str | None = None,
-                                    photo_ttl_hours: int = 24) -> int:
+                                    photo_ttl_hours: int = 24,
+                                    drop_photo_immediately: bool = False) -> int:
         from calsnap.bot.format import digest_energy
 
         user = await self.get_or_create_user(user_id)
@@ -115,13 +126,15 @@ class Repository:
                            "carbs_g": carbs, "alcohol_g": digest.alcohol_grams})(),
         )
         now = datetime.now(UTC)
+        keep_until = None if drop_photo_immediately else now + timedelta(
+            hours=photo_ttl_hours if photo_ttl_hours > 0 else 0)
         meal = Meal(
             user_id=user.id,
             eaten_at=now,
             meal_type="snack",
             source="photo",
-            photo_file_id=photo_file_id,
-            photo_expires_at=now + timedelta(hours=photo_ttl_hours),
+            photo_file_id=None if drop_photo_immediately else photo_file_id,
+            photo_expires_at=keep_until,
             status="recognized",
             kcal_min=kcal_min,
             kcal_max=kcal_max,
@@ -380,10 +393,107 @@ class Repository:
             "tariff": view.tariff,
         }
 
+    async def purge_expired_photos(self) -> int:
+        """Снимает ссылки на фото с истёкшим TTL.
+
+        Хранится не само фото, а file_id в Telegram. PHOTO_TTL_HOURS=0
+        (по умолчанию) = ссылка снимается сразу после анализа.
+        """
+        from sqlalchemy import update
+
+        if PHOTO_TTL_HOURS <= 0:
+            # немедленное удаление: все оставшиеся ссылки снимаем
+            result = await self.session.execute(
+                update(Meal)
+                .where(Meal.photo_file_id.isnot(None))
+                .values(photo_file_id=None, photo_expires_at=None)
+            )
+        else:
+            threshold = datetime.now(UTC) - timedelta(hours=PHOTO_TTL_HOURS)
+            result = await self.session.execute(
+                update(Meal)
+                .where(Meal.photo_expires_at.isnot(None),
+                       Meal.photo_expires_at < threshold,
+                       Meal.photo_file_id.isnot(None))
+                .values(photo_file_id=None, photo_expires_at=None)
+            )
+        return result.rowcount or 0
+
     async def request_delete(self, user_id: int) -> None:
         user = await self.get_or_create_user(user_id)
         user.is_blocked = True
         await self.session.flush()
+
+    # ---------- вес: обратная связь диетолога ----------
+
+    async def add_weight(self, user_id: int, kg: float) -> Weight:
+        """Запись веса. Повторная запись за тот же день обновляется."""
+        from datetime import UTC, datetime
+
+        day = date.today()
+        existing = await self.session.get(Weight, (user_id, day))
+        now = datetime.now(UTC)
+        if existing is not None:
+            existing.kg = Decimal(str(kg))
+            existing.measured_at = now
+        else:
+            existing = Weight(user_id=user_id, day=day,
+                              kg=Decimal(str(kg)), measured_at=now)
+            self.session.add(existing)
+        # вес в профиле тоже актуален
+        user = await self.get_or_create_user(user_id)
+        user.weight_kg = Decimal(str(kg))
+        await self.session.flush()
+        return existing
+
+    async def weight_points(self, user_id: int, days: int = 30) -> list:
+        from calsnap.core.weights import WeightPoint
+
+        since = date.today() - timedelta(days=days)
+        result = await self.session.execute(
+            select(Weight)
+            .where(Weight.user_id == user_id, Weight.day >= since)
+            .order_by(Weight.day)
+        )
+        return [WeightPoint(day=w.day, kg=float(w.kg))
+                for w in result.scalars().all()]
+
+    async def weight_trend_payload(self, user_id: int, lang: str) -> dict:
+        """Тренд веса и рекомендация корректировки нормы."""
+        from calsnap.core.weights import (
+            detect_trend,
+            recommend_norm_adjustment,
+            weight_advice,
+        )
+
+        user = await self.get_or_create_user(user_id)
+        points = await self.weight_points(user_id)
+        goal = user.goal or "maintain"
+        trend = detect_trend(points, goal)
+        adjustment = recommend_norm_adjustment(
+            trend, goal, adjustments_done=0)
+        advices = weight_advice(trend, points, goal)
+        return {
+            "points": len(points),
+            "last_kg": points[-1].kg if points else None,
+            "trend": {
+                "weekly_change_pct": trend.weekly_change_pct,
+                "weekly_change_kg": trend.weekly_change_kg,
+                "weeks_off_target": trend.weeks_off_target,
+                "direction": trend.direction,
+            },
+            "adjustment": {
+                "apply": adjustment.apply,
+                "factor": adjustment.factor,
+                "reason": adjustment.reason_en if lang == "en"
+                else adjustment.reason_ru,
+            },
+            "advice": [{"code": code,
+                        "text": text_en if lang == "en" else text_ru}
+                       for code, text_ru, text_en in advices],
+            "disclaimer": "Оценка по весу, не медицинский совет."
+            if lang == "ru" else "Weight estimate, not medical advice.",
+        }
 
     async def advice_payload(self, user_id: int, lang: str) -> dict:
         """Дневные рекомендации по итогам дня (core.advice)."""

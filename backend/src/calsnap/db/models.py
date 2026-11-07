@@ -106,6 +106,18 @@ class DailyRollup(Base):
     closed: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class Weight(Base):
+    """Ежедневный вес: обратная связь для корректировки нормы."""
+
+    __tablename__ = "weights"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"),
+                                         primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    kg: Mapped[Decimal] = mapped_column(Numeric(5, 1))
+    measured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class FoodRef(Base):
     __tablename__ = "food_ref"
 

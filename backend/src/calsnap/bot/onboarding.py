@@ -21,7 +21,12 @@ from aiogram import F, Router
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import KeyboardButton, Message, ReplyKeyboardMarkup
+from aiogram.types import (
+    KeyboardButton,
+    Message,
+    ReplyKeyboardMarkup,
+    ReplyKeyboardRemove,
+)
 
 from calsnap.bot import i18n
 from calsnap.core.norm import Profile, daily_norm_kcal
@@ -99,6 +104,14 @@ def build_onboarding_router(settings, repo_factory) -> Router:
             resize_keyboard=True,
         )
 
+    def params_keyboard(lang: str) -> ReplyKeyboardMarkup:
+        # шаг свободного ввода: одна кнопка "Пропустить", иначе Telegram
+        # продолжает показывать предыдущую клавиатуру (кнопки пола)
+        return ReplyKeyboardMarkup(
+            keyboard=[[KeyboardButton(text=key(lang, "onboarding_skip"))]],
+            resize_keyboard=True,
+        )
+
     @router.message(CommandStart())
     async def cmd_start(message: Message, state: FSMContext) -> None:
         lang = lang_of(message)
@@ -145,7 +158,8 @@ def build_onboarding_router(settings, repo_factory) -> Router:
             return
         await state.update_data(sex=sex)
         await state.set_state(Onboarding.params)
-        await message.answer(key(lang, "onboarding_params"))
+        await message.answer(key(lang, "onboarding_params"),
+                             reply_markup=params_keyboard(lang))
 
     @router.message(Onboarding.params, F.text)
     async def set_params(message: Message, state: FSMContext) -> None:
@@ -226,7 +240,8 @@ def build_onboarding_router(settings, repo_factory) -> Router:
 
         await state.clear()
         await message.answer(i18n.fmt(lang, "onboarding_done", kcal=norm,
-                                      limit=settings.free_daily_limit))
+                                      limit=settings.free_daily_limit),
+                             reply_markup=ReplyKeyboardRemove())
         await message.answer(key(lang, "onboarding_done_photo"))
 
     return router

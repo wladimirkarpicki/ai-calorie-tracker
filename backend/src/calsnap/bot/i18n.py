@@ -92,8 +92,9 @@ RU = {
         "списанием нет. Поддержка и возвраты: /paysupport."
     ),
     "privacy_note": (
-        "Фото удаляются через 24 часа. Полное удаление аккаунта и "
-        "данных: /delete_me. Политика: /privacy. Не медицинский совет."
+        "Фото не хранятся: ссылка удаляется сразу после анализа. "
+        "Полное удаление аккаунта и данных: /delete_me. "
+        "Политика: /privacy. Не медицинский совет."
     ),
     "activity_sedentary": "Сидячий",
     "activity_light": "Лёгкая",
@@ -212,8 +213,9 @@ EN = {
         "silent charge. Support and refunds: /paysupport."
     ),
     "privacy_note": (
-        "Photos are deleted after 24 hours. Full account and data "
-        "deletion: /delete_me. Policy: /privacy. Not medical advice."
+        "Photos are not stored: the link is removed right after the "
+        "analysis. Full account and data deletion: /delete_me. "
+        "Policy: /privacy. Not medical advice."
     ),
     "activity_sedentary": "Sedentary",
     "activity_light": "Light",

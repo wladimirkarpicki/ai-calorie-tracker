@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import logging
+import os as _os
 
 from aiogram import Bot
 
@@ -18,7 +19,9 @@ from calsnap.vision.prompt import load_system_prompt
 
 logger = logging.getLogger(__name__)
 
-PHOTO_TTL_HOURS = 24
+# Сколько держать ссылку на фото после распознавания.
+# 0 = удалять сразу после анализа (предпочтение заказчика, docs/13).
+PHOTO_TTL_HOURS = int(_os.getenv("PHOTO_TTL_HOURS", "0"))
 MAX_EDGE_PX = 1280
 JPEG_QUALITY = 82
 
@@ -158,7 +161,19 @@ async def analyze_photo(ctx, user_id: int, chat_id: int, message_id: int,
         await bot.edit_message_text(
             chat_id=chat_id,
             message_id=message_id,
-            text=lang_text(lang, "photo_unavailable"),
+            text=(
+                "Не получилось распознать фото: все провайдеры не ответили.\n"
+                "Это не перегрузка, а одна из причин: лимит бесплатного "
+                "тарифа, гео-блок по IP или отказ модели.\n\n"
+                "Что сделать: пришли фото ещё раз через минуту или "
+                "напиши блюдо текстом (например 'плов 300 г')."
+                if lang == "ru" else
+                "Could not recognise the photo: no provider answered.\n"
+                "It is not an overload: possible causes are free-tier "
+                "limits, an IP geo-block or a model refusal.\n\n"
+                "What to do: send the photo again in a minute or write "
+                "the dish as text (e.g. 'pilaf 300 g')."
+            ),
         )
         return {"status": "failed", "reason": str(exc)}
 
@@ -172,6 +187,7 @@ async def analyze_photo(ctx, user_id: int, chat_id: int, message_id: int,
             model=result.model,
             photo_file_id=file_id,
             photo_ttl_hours=PHOTO_TTL_HOURS,
+            drop_photo_immediately=PHOTO_TTL_HOURS <= 0,
         )
         macros = await repository.digest_macros(meal_id)
         await repository.session.commit()
