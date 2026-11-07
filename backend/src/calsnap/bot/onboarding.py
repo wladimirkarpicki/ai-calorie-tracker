@@ -1,12 +1,15 @@
 """Онбординг бота: цель, параметры, согласие (152-ФЗ).
 
-Баги, которые это чинит (найдено заказчиком 07.11.2026): кнопки
-онбординга ("Снизить вес", "Поддержать", "Набрать массу") падали в
-meal_handlers и обрабатывались как описание еды ("не разобрал текст").
+Баги, которые это чинит:
 
-Решение: явный FSM. Пока пользователь в состоянии онбординга, его
-текст перехватывает этот роутер, а meal_handlers не видит сообщение.
-Роутер подключается в диспетчере ДО meal-роутера.
+1. (найдено заказчиком 07.11.2026) кнопки онбординга ("Снизить вес")
+   падали в meal_handlers и обрабатывались как описание еды;
+2. шаг активности падал с KeyError, потому что ключей activity_* не
+   было в каталоге i18n;
+3. половина строк оставалась на русском при EN-интерфейсе.
+
+Решение: явный FSM, все строки через i18n, роутер подключается до
+meal-роутера.
 """
 
 from __future__ import annotations
@@ -25,19 +28,6 @@ from calsnap.core.norm import Profile, daily_norm_kcal
 
 logger = logging.getLogger(__name__)
 
-GOALS = {
-    "weight_loss": ("onboarding_goal_loss", "onboarding_goal_loss"),
-    "maintain": ("onboarding_goal_keep", "onboarding_goal_keep"),
-    "mass": ("onboarding_goal_mass", "onboarding_goal_mass"),
-}
-
-ACTIVITIES = {
-    "sedentary": ("activity_sedentary", "activity_sedentary"),
-    "light": ("activity_light", "activity_light"),
-    "moderate": ("activity_moderate", "activity_moderate"),
-    "high": ("activity_high", "activity_high"),
-}
-
 
 class Onboarding(StatesGroup):
     goal = State()
@@ -47,15 +37,37 @@ class Onboarding(StatesGroup):
     consent = State()
 
 
+GOALS = {
+    "weight_loss": "onboarding_goal_loss",
+    "maintain": "onboarding_goal_keep",
+    "mass": "onboarding_goal_mass",
+}
+
+ACTIVITIES = {
+    "sedentary": "activity_sedentary",
+    "light": "activity_light",
+    "moderate": "activity_moderate",
+    "high": "activity_high",
+}
+
+
 def build_onboarding_router(settings, repo_factory) -> Router:
     router = Router(name="onboarding")
+
+    def lang_of(message: Message) -> str:
+        if message.from_user and message.from_user.language_code:
+            return i18n.normalize(message.from_user.language_code)
+        return settings.default_lang
+
+    def key(lang: str, name: str) -> str:
+        return i18n.t(lang, name)
 
     def goal_keyboard(lang: str) -> ReplyKeyboardMarkup:
         return ReplyKeyboardMarkup(
             keyboard=[
-                [KeyboardButton(text=i18n.t(lang, "onboarding_goal_loss")),
-                 KeyboardButton(text=i18n.t(lang, "onboarding_goal_keep"))],
-                [KeyboardButton(text=i18n.t(lang, "onboarding_goal_mass"))],
+                [KeyboardButton(text=key(lang, "onboarding_goal_loss")),
+                 KeyboardButton(text=key(lang, "onboarding_goal_keep"))],
+                [KeyboardButton(text=key(lang, "onboarding_goal_mass"))],
             ],
             resize_keyboard=True,
         )
@@ -63,33 +75,33 @@ def build_onboarding_router(settings, repo_factory) -> Router:
     def sex_keyboard(lang: str) -> ReplyKeyboardMarkup:
         return ReplyKeyboardMarkup(
             keyboard=[
-                [KeyboardButton(text="Женский"),
-                 KeyboardButton(text="Мужской")],
+                [KeyboardButton(text=key(lang, "onboarding_sex_female")),
+                 KeyboardButton(text=key(lang, "onboarding_sex_male"))],
             ],
             resize_keyboard=True,
         )
 
     def activity_keyboard(lang: str) -> ReplyKeyboardMarkup:
-        rows = [
-            [KeyboardButton(text=i18n.t(lang, "activity_sedentary")),
-             KeyboardButton(text=i18n.t(lang, "activity_light"))],
-            [KeyboardButton(text=i18n.t(lang, "activity_moderate")),
-             KeyboardButton(text=i18n.t(lang, "activity_high"))],
-        ]
-        return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
+        return ReplyKeyboardMarkup(
+            keyboard=[
+                [KeyboardButton(text=key(lang, "activity_sedentary")),
+                 KeyboardButton(text=key(lang, "activity_light"))],
+                [KeyboardButton(text=key(lang, "activity_moderate")),
+                 KeyboardButton(text=key(lang, "activity_high"))],
+            ],
+            resize_keyboard=True,
+        )
 
     def consent_keyboard(lang: str) -> ReplyKeyboardMarkup:
         return ReplyKeyboardMarkup(
-            keyboard=[[KeyboardButton(text="Согласен"),
-                       KeyboardButton(text="Не согласен")]],
+            keyboard=[[KeyboardButton(text=key(lang, "consent_agree")),
+                       KeyboardButton(text=key(lang, "consent_deny"))]],
             resize_keyboard=True,
         )
 
     @router.message(CommandStart())
     async def cmd_start(message: Message, state: FSMContext) -> None:
-        lang = settings.default_lang
-        if message.from_user and message.from_user.language_code:
-            lang = i18n.normalize(message.from_user.language_code)
+        lang = lang_of(message)
         await state.clear()
         await state.set_state(Onboarding.goal)
         async with repo_factory() as repo:
@@ -103,41 +115,41 @@ def build_onboarding_router(settings, repo_factory) -> Router:
 
     @router.message(Onboarding.goal, F.text)
     async def set_goal(message: Message, state: FSMContext) -> None:
-        lang = settings.default_lang
+        lang = lang_of(message)
         text = (message.text or "").strip()
         goal = None
-        for value, (ru_key, en_key) in GOALS.items():
-            if text in (i18n.RU[ru_key], i18n.EN[en_key]):
+        for value, name in GOALS.items():
+            if text in (i18n.RU[name], i18n.EN[name]):
                 goal = value
                 break
         if goal is None:
-            await message.answer(
-                "Выбери цель кнопкой ниже."
-                if lang == "ru" else "Pick a goal with the button below.")
+            await message.answer(key(lang, "onboarding_goal_pick"))
             return
         await state.update_data(goal=goal)
         await state.set_state(Onboarding.sex)
-        await message.answer("Твой пол?", reply_markup=sex_keyboard(lang))
+        await message.answer(
+            "Твой пол?" if lang == "ru" else "What is your sex?",
+            reply_markup=sex_keyboard(lang),
+        )
 
     @router.message(Onboarding.sex, F.text)
     async def set_sex(message: Message, state: FSMContext) -> None:
-        text = (message.text or "").strip().lower()
-        if text in ("женский", "female"):
+        lang = lang_of(message)
+        text = (message.text or "").strip()
+        if text == i18n.t(lang, "onboarding_sex_female"):
             sex = "female"
-        elif text in ("мужской", "male"):
+        elif text == i18n.t(lang, "onboarding_sex_male"):
             sex = "male"
         else:
-            await message.answer("Выбери пол кнопкой.")
+            await message.answer(key(lang, "onboarding_sex_pick"))
             return
         await state.update_data(sex=sex)
         await state.set_state(Onboarding.params)
-        await message.answer(
-            "Напиши: возраст, рост (см) и вес (кг) через пробел.\n"
-            "Пример: 30 180 80\n\n"
-            "Можно написать «Пропустить» - тогда возьму средние значения.")
+        await message.answer(key(lang, "onboarding_params"))
 
     @router.message(Onboarding.params, F.text)
     async def set_params(message: Message, state: FSMContext) -> None:
+        lang = lang_of(message)
         text = (message.text or "").strip()
         if text.lower() in ("пропустить", "skip"):
             await state.update_data(age=30, height_cm=175, weight_kg=75)
@@ -147,34 +159,32 @@ def build_onboarding_router(settings, repo_factory) -> Router:
                 age, height, weight = (int(parts[0]), int(parts[1]),
                                        int(parts[2]))
             except (ValueError, IndexError):
-                await message.answer(
-                    "Не разобрал. Напиши три числа: возраст, рост, вес.\n"
-                    "Пример: 30 180 80")
+                await message.answer(key(lang, "onboarding_params_retry"))
                 return
             if not (10 <= age <= 100 and 80 <= height <= 250
                     and 30 <= weight <= 300):
-                await message.answer(
-                    "Проверь числа: возраст 10-100, рост 80-250 см, "
-                    "вес 30-300 кг.")
+                await message.answer(key(lang, "onboarding_params_range"))
                 return
             await state.update_data(age=age, height_cm=height,
                                     weight_kg=weight)
         await state.set_state(Onboarding.activity)
-        lang = settings.default_lang
-        await message.answer("Какой уровень активности?",
-                             reply_markup=activity_keyboard(lang))
+        await message.answer(
+            "Какой уровень активности?" if lang == "ru"
+            else "What is your activity level?",
+            reply_markup=activity_keyboard(lang),
+        )
 
     @router.message(Onboarding.activity, F.text)
     async def set_activity(message: Message, state: FSMContext) -> None:
-        lang = settings.default_lang
+        lang = lang_of(message)
         text = (message.text or "").strip()
         activity = None
-        for value, (ru_key, en_key) in ACTIVITIES.items():
-            if text in (i18n.RU[ru_key], i18n.EN[en_key]):
+        for value, name in ACTIVITIES.items():
+            if text in (i18n.RU[name], i18n.EN[name]):
                 activity = value
                 break
         if activity is None:
-            await message.answer("Выбери активность кнопкой ниже.")
+            await message.answer(key(lang, "onboarding_activity_pick"))
             return
         await state.update_data(activity=activity)
         await state.set_state(Onboarding.consent)
@@ -183,12 +193,10 @@ def build_onboarding_router(settings, repo_factory) -> Router:
 
     @router.message(Onboarding.consent, F.text)
     async def set_consent(message: Message, state: FSMContext) -> None:
-        lang = settings.default_lang
-        text = (message.text or "").strip().lower()
-        if text not in ("согласен", "agree", "yes"):
-            await message.answer(
-                "Без согласия на обработку данных бот не может хранить "
-                "дневник. Нажми «Согласен», если готов.")
+        lang = lang_of(message)
+        text = (message.text or "").strip()
+        if text != i18n.t(lang, "consent_agree"):
+            await message.answer(key(lang, "onboarding_consent_no"))
             return
 
         data = await state.get_data()
@@ -217,12 +225,8 @@ def build_onboarding_router(settings, repo_factory) -> Router:
             repo.remember_lang(message.from_user.id, lang)
 
         await state.clear()
-        await message.answer(
-            i18n.fmt(lang, "onboarding_done", kcal=norm,
-                     limit=settings.free_daily_limit))
-        await message.answer(
-            "Пришли фото еды, и я покажу калории и БЖУ."
-            if lang == "ru" else
-            "Send a food photo and I will show calories and macros.")
+        await message.answer(i18n.fmt(lang, "onboarding_done", kcal=norm,
+                                      limit=settings.free_daily_limit))
+        await message.answer(key(lang, "onboarding_done_photo"))
 
     return router

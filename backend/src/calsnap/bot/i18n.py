@@ -16,11 +16,6 @@ RU = {
     "onboarding_goal_loss": "Снизить вес",
     "onboarding_goal_keep": "Поддержать",
     "onboarding_goal_mass": "Набрать массу",
-    "onboarding_params": (
-        "Немного данных для расчёта нормы (Миффлин-Сан Жеору):\n"
-        "пол, возраст, рост, вес, активность.\n"
-        "Можно пропустить, тогда поставлю средние значения."
-    ),
     "onboarding_fill": "Заполнить",
     "onboarding_skip": "Пропустить",
     "onboarding_done": (
@@ -100,6 +95,36 @@ RU = {
         "Фото удаляются через 24 часа. Полное удаление аккаунта и "
         "данных: /delete_me. Политика: /privacy. Не медицинский совет."
     ),
+    "activity_sedentary": "Сидячий",
+    "activity_light": "Лёгкая",
+    "activity_moderate": "Умеренная",
+    "activity_high": "Высокая",
+    "onboarding_sex_female": "Женский",
+    "onboarding_sex_male": "Мужской",
+    "onboarding_params": (
+        "Напиши: возраст, рост (см) и вес (кг) через пробел.\n"
+        "Пример: 30 180 80\n\n"
+        "Можно написать «Пропустить» - тогда возьму средние значения."
+    ),
+    "onboarding_goal_pick": "Выбери цель кнопкой ниже.",
+    "onboarding_sex_pick": "Выбери пол кнопкой.",
+    "onboarding_params_retry": (
+        "Не разобрал. Напиши три числа: возраст, рост, вес.\n"
+        "Пример: 30 180 80"
+    ),
+    "onboarding_params_range": (
+        "Проверь числа: возраст 10-100, рост 80-250 см, вес 30-300 кг."
+    ),
+    "onboarding_activity_pick": "Выбери активность кнопкой ниже.",
+    "onboarding_consent_no": (
+        "Без согласия на обработку данных бот не может хранить дневник. "
+        "Нажми «Согласен», если готов."
+    ),
+    "onboarding_done_photo": (
+        "Пришли фото еды, и я покажу калории и БЖУ."
+    ),
+    "consent_agree": "Согласен",
+    "consent_deny": "Не согласен",
 }
 
 EN = {
@@ -113,11 +138,6 @@ EN = {
     "onboarding_goal_loss": "Lose weight",
     "onboarding_goal_keep": "Maintain",
     "onboarding_goal_mass": "Gain mass",
-    "onboarding_params": (
-        "A few data points for the norm (Mifflin-St Jeor): sex, age, "
-        "height, weight, activity.\n"
-        "You can skip, then I use average values."
-    ),
     "onboarding_fill": "Fill in",
     "onboarding_skip": "Skip",
     "onboarding_done": (
@@ -195,9 +215,43 @@ EN = {
         "Photos are deleted after 24 hours. Full account and data "
         "deletion: /delete_me. Policy: /privacy. Not medical advice."
     ),
+    "activity_sedentary": "Sedentary",
+    "activity_light": "Light",
+    "activity_moderate": "Moderate",
+    "activity_high": "High",
+    "onboarding_sex_female": "Female",
+    "onboarding_sex_male": "Male",
+    "onboarding_params": (
+        "Write your age, height (cm) and weight (kg) separated by "
+        "spaces.\nExample: 30 180 80\n\n"
+        "Or write \"Skip\" and I will use average values."
+    ),
+    "onboarding_goal_pick": "Pick a goal with the button below.",
+    "onboarding_sex_pick": "Pick your sex with the button.",
+    "onboarding_params_retry": (
+        "Could not parse. Write three numbers: age, height, weight.\n"
+        "Example: 30 180 80"
+    ),
+    "onboarding_params_range": (
+        "Check the numbers: age 10-100, height 80-250 cm, weight 30-300 kg."
+    ),
+    "onboarding_activity_pick": "Pick your activity with the button.",
+    "onboarding_consent_no": (
+        "Without consent to data processing the bot cannot keep a diary. "
+        "Press \"Agree\" if you are ready."
+    ),
+    "onboarding_done_photo": (
+        "Send a food photo and I will show calories and macros."
+    ),
+    "consent_agree": "Agree",
+    "consent_deny": "Do not agree",
 }
 
 SUPPORTED = ("ru", "en")
+
+# Множества ключей: тест проверяет, что оба языка покрыты одинаково
+KEYS_RU = set(RU.keys())
+KEYS_EN = set(EN.keys())
 
 
 def normalize(lang: str | None) -> str:
