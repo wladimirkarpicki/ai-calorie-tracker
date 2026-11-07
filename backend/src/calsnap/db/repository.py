@@ -472,6 +472,23 @@ class Repository:
                 Meal.eaten_at >= threshold))
         return (result.scalar() or 0) > 0
 
+    async def _count_users(self) -> int:
+        result = await self.session.execute(select(func.count(User.id)))
+        return int(result.scalar() or 0)
+
+    async def _pro_users_count(self) -> int:
+        from sqlalchemy import and_
+
+        result = await self.session.execute(
+            select(func.count(User.id)).where(
+                and_(User.tariff != "free", User.is_blocked == False)))  # noqa: E712
+        return int(result.scalar() or 0)
+
+    async def _meals_today_count(self) -> int:
+        result = await self.session.execute(
+            select(func.count(Meal.id)).where(Meal.status != "deleted"))
+        return int(result.scalar() or 0)
+
     async def request_delete(self, user_id: int) -> None:
         user = await self.get_or_create_user(user_id)
         user.is_blocked = True
