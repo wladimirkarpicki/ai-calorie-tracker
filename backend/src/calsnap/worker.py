@@ -81,8 +81,12 @@ async def _analyze_with_fallback(image_bytes: bytes, system_prompt: str,
     # отключён по решению заказчика. NVIDIA NIM по умолчанию выключен
     # (выданный ключ отдаёт 403); включается env VISION_NVIDIA=1.
     order = [primary] + [p for p in ("google",) if p != primary]
+    if os.getenv("VISION_CF", "").lower() in ("1", "true", "yes"):
+        order.append("cloudflare")          # независимый контур (10k neurons/сутки)
+    if os.getenv("VISION_OPENROUTER", "").lower() in ("1", "true", "yes"):
+        order.append("openrouter")          # после перевыпуска ключа
     if os.getenv("VISION_NVIDIA", "").lower() in ("1", "true", "yes"):
-        order.append("nvidia")
+        order.append("nvidia")              # только тестовый стенд
 
     seen: list[str] = []
     last_error = None
@@ -121,6 +125,23 @@ async def _analyze_with_fallback(image_bytes: bytes, system_prompt: str,
                 return VisionResult(digest=result.digest,
                                     model=result.model)
             except NvidiaVisionError as exc:
+                last_error = exc
+                logger.warning("vision %s failed: %s", label, exc)
+                continue
+        elif provider == "cloudflare":
+            model_id = getattr(settings, "cf_model", "")
+            label = f"cloudflare:{model_id or 'default'}"
+            seen.append(label)
+            try:
+                from calsnap.vision.cloudflare import (
+                    CloudflareVisionClient,
+                    CloudflareVisionError,
+                )
+                result = CloudflareVisionClient().analyze(
+                    image_bytes, system_prompt)
+                return VisionResult(digest=result.digest,
+                                    model=f"cf:{result.model}")
+            except CloudflareVisionError as exc:
                 last_error = exc
                 logger.warning("vision %s failed: %s", label, exc)
                 continue

@@ -45,6 +45,58 @@ def load_dotenv() -> None:
 load_dotenv()
 
 
+def _expected_columns() -> set[str]:
+    """Колонки users из моделей (source of truth)."""
+    import sys as _sys
+
+    _sys.path.insert(0, str(ROOT / "backend" / "src"))
+    from calsnap.db.models import User
+
+    return {c.name for c in User.__table__.columns}
+
+
+def _actual_columns(db_path: Path) -> set[str]:
+    import sqlite3
+
+    con = sqlite3.connect(db_path)
+    try:
+        return {r[1] for r in con.execute("PRAGMA table_info(users)")}
+    finally:
+        con.close()
+
+
+def ensure_schema() -> None:
+    """Схема стенда = те же Alembic-миграции, что и в проде.
+
+    Баг 07.11.2026: create_all создаёт таблицы без alembic_version,
+    и новые колонки (reminders) не появлялись - бот перестал отвечать
+    на /start. Лечение: гоняем alembic; если в старой базе колонок нет,
+    удаляем dev-базу и создаём миграциями с нуля (dev-данные).
+    """
+    import subprocess
+    import sys
+
+    db = ROOT / "var" / "calsnap.sqlite3"
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(ROOT / "backend" / "src")
+    env["DATABASE_URL"] = f"sqlite+aiosqlite:///{db.as_posix()}"
+    expected = _expected_columns()
+
+    if db.exists() and not expected <= _actual_columns(db):
+        print("schema drift detected, rebuilding dev database", flush=True)
+        db.unlink()
+
+    result = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=ROOT / "backend", env=env, capture_output=True, timeout=300)
+    if result.returncode != 0 or not expected <= _actual_columns(db):
+        raise RuntimeError(f"migrations failed: {result.stderr.decode()[:300]}")
+    print(f"schema OK: {len(_actual_columns(db))} columns", flush=True)
+
+
+ensure_schema()
+
+
 class LocalQueue:
     """Очередь стенда: выполняет задачу сразу в этом же процессе."""
 

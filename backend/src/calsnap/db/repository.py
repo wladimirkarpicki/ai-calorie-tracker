@@ -275,23 +275,27 @@ class Repository:
     # ---------- таймзона ----------
 
     def _today(self, user: User) -> date:
-        try:
-            from zoneinfo import ZoneInfo
-            return datetime.now(ZoneInfo(user.tz or "UTC")).date()
-        except Exception:
-            return date.today()
-
-    def _local_day_start(self, user: User) -> datetime:
+        """Локальная дата пользователя (для отчётности)."""
         from zoneinfo import ZoneInfo
-        day = self._today(user)
-        return datetime.combine(day, datetime.min.time(),
-                                tzinfo=ZoneInfo(user.tz or "UTC"))
+
+        return datetime.now(ZoneInfo(user.tz or "UTC")).date()
 
     def _local_bounds(self, user: User, day: date) -> tuple[datetime, datetime]:
+        """Границы локального дня, приведённые к UTC.
+
+        QA-фикс 07.11.2026: SQLite отбрасывает tz-оффсет, поэтому
+        локальные границы сравнивались как wall-time и приёмы с 00:00
+        до 03:00 при UTC+3 попадали в чужой день. Возвращаем UTC-инстанты.
+        """
         from zoneinfo import ZoneInfo
+
         tz = ZoneInfo(user.tz or "UTC")
         start = datetime.combine(day, datetime.min.time(), tzinfo=tz)
-        return start, start + timedelta(days=1)
+        end = start + timedelta(days=1)
+        return start.astimezone(UTC), end.astimezone(UTC)
+
+    def _local_day_start(self, user: User) -> datetime:
+        return self._local_bounds(user, self._today(user))[0]
 
     # ---------- BFF payloads ----------
 
@@ -459,11 +463,9 @@ class Repository:
         return list(result.scalars().all())
 
     async def logged_after(self, user_id: int, hour: int) -> bool:
-        """Есть ли записи за сегодня после указанного часа (локального)."""
-
+        """Есть ли записи за сегодня после указанного часа (локальный час)."""
         user = await self.get_or_create_user(user_id)
-        today = date.today()
-        day_start, _ = self._local_bounds(user, today)
+        day_start, _ = self._local_bounds(user, self._today(user))
         threshold = day_start + timedelta(hours=hour)
         result = await self.session.execute(
             select(func.count(Meal.id)).where(

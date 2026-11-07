@@ -4,21 +4,23 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>CalSnap: калории по фото и диетолог в Telegram</title>
-<meta name="description" content="Отправьте фото еды в Telegram - получите калории и БЖУ, дневник, статистику за неделю и персональные рекомендации." />
+<meta name="description" content="Пришлите фото еды в Telegram: калории и БЖУ за секунды, дневник питания, недельный отчёт и персональные рекомендации." />
 <link rel="icon" href="assets/favicon.png" />
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 
+<a class="skip" href="#how">Перейти к содержанию</a>
+
 <header class="site">
   <div class="wrap site__inner">
     <a class="brand" href="#top">
-      <img src="assets/logo-64.png" alt="" width="28" height="28" />
-      <span class="brand__name">CalSnap</span>
+      <span class="brand__mark" aria-hidden="true"></span>
+      <span class="brand__name" data-brand>CalSnap</span>
     </a>
-    <nav class="site__nav">
+    <nav class="site__nav" aria-label="Разделы">
       <a href="#how">Как работает</a>
-      <a href="#features">Возможности</a>
+      <a href="#diet">Диетолог</a>
       <a href="#pricing">Тарифы</a>
       <a href="#faq">Вопросы</a>
     </nav>
@@ -28,81 +30,127 @@
 
 <main id="top">
 
+  <!-- Hero: асимметрия. Слева короткий display-заголовок и один CTA,
+       справа единственная "плавающая" карточка-доказательство. -->
   <section class="hero">
-    <div class="wrap">
-      <p class="eyebrow">Telegram-бот + Mini App</p>
-      <h1 class="hero__title">Сфотографируйте еду.<br />Остальное посчитаем мы.</h1>
-      <p class="hero__lead">
-        CalSnap определяет калории и БЖУ по фото, ведёт дневник питания,
-        считает норму под ваши параметры и работает как диетолог:
-        советы за день, отчёт за неделю и понятные задачи.
-      </p>
-      <div class="hero__cta">
-        <a class="btn btn--primary" href="https://t.me/nbk0000000013_bot">Открыть в Telegram</a>
-        <a class="btn btn--ghost" href="#pricing">Тарифы</a>
+    <div class="wrap hero__grid">
+      <div class="hero__copy">
+        <p class="eyebrow">Telegram-бот и Mini App</p>
+        <h1 class="hero__title">Сфотографируйте еду.<br />Остальное посчитаем&nbsp;мы.</h1>
+        <p class="hero__lead">
+          Калории и БЖУ по фото за секунды. Дневник без ручного ввода,
+          недельный отчёт и советы, которые корректируют норму по вашему весу.
+        </p>
+        <div class="hero__cta">
+          <a class="btn btn--primary" href="https://t.me/calsnap_bot">Открыть в Telegram</a>
+          <a class="btn btn--ghost" href="#pricing">Тарифы от 0 ₽</a>
+        </div>
+        <p class="hero__note">Не медицинский сервис. Фото не хранятся.</p>
       </div>
-      <p class="hero__note">Не медицинский сервис. Фото не хранятся: ссылка удаляется сразу после анализа.</p>
+
+      <div class="hero__proof">
+        <div class="proof" role="img" aria-label="Пример переписки с ботом: фото блюда, ответ с калориями, дневной итог">
+          <div class="proof__row proof__row--user">
+            <div class="bubble bubble--user">
+              <span class="bubble__photo" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></svg>
+              </span>
+              <span class="bubble__text">фото обеда</span>
+            </div>
+          </div>
+          <div class="proof__row proof__row--bot">
+            <div class="bubble bubble--bot">
+              <p class="proof__dish">Плов с курицей</p>
+              <p class="proof__kcal">620-710 ккал</p>
+              <p class="proof__macros">Б 28 г &middot; Ж 26 г &middot; У 74 г</p>
+              <div class="proof__bar"><span style="width: 64%"></span></div>
+              <p class="proof__meta">оценка, порцию можно поправить</p>
+            </div>
+          </div>
+          <div class="proof__total">
+            <span>Сегодня</span>
+            <strong>1 240 / 1 850 ккал</strong>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
+  <!-- Как работает: rail с якорями-номерами, первый шаг шире -->
   <section id="how" class="steps">
     <div class="wrap">
-      <h2 class="section__title">Как работает</h2>
-      <ol class="steps__list">
-        <li class="step">
-          <span class="step__num">01</span>
-          <h3 class="step__title">Сфотографируйте</h3>
-          <p class="step__text">Скиньте фото блюда в чат. Можно одно фото или несколько, с рукой или ложкой в кадре.</p>
+      <div class="sec-head">
+        <h2 class="sec-title">Как работает</h2>
+        <p class="sec-sub">Три шага, ни одной анкеты до ценности.</p>
+      </div>
+      <ol class="rail">
+        <li class="rail__step rail__step--wide">
+          <span class="rail__num">01</span>
+          <h3>Сфотографируйте тарелку</h3>
+          <p>Скиньте фото в чат. Одно или несколько. Если в кадре есть ложка или рука, оценка порции точнее.</p>
         </li>
-        <li class="step">
-          <span class="step__num">02</span>
-          <h3 class="step__title">Получите калории</h3>
-          <p class="step__text">Через несколько секунд: ккал, белки, жиры, углеводы и вес порции. Оценку можно поправить.</p>
+        <li class="rail__step">
+          <span class="rail__num">02</span>
+          <h3>Получите калории</h3>
+          <p>Через несколько секунд: ккал, БЖУ и вес порции. Модель возвращает макросы по каждому компоненту.</p>
         </li>
-        <li class="step">
-          <span class="step__num">03</span>
-          <h3 class="step__title">Следите за прогрессом</h3>
-          <p class="step__text">Дневник, дневной итог, статистика за неделю, тренд веса и задачи от диетолога.</p>
+        <li class="rail__step">
+          <span class="rail__num">03</span>
+          <h3>Следите за прогрессом</h3>
+          <p>Дневник и дневной итог считаются сами. Недельный отчёт и задачи приходят сами.</p>
         </li>
       </ol>
     </div>
   </section>
 
-  <section id="features" class="features">
+  <!-- Диетолог: асимметричное bento. Одна широкая фича ведёт, четыре узкие -->
+  <section id="diet" class="bento">
     <div class="wrap">
-      <h2 class="section__title">Что умеет</h2>
-      <div class="feature-grid">
-        <article class="feature">
-          <h3>Дневник без ручного ввода</h3>
-          <p>Фото, текст или голос. Приём записывается одним тапом, порцию можно скорректировать.</p>
+      <div class="sec-head">
+        <h2 class="sec-title">Не трекер, а диетолог</h2>
+        <p class="sec-sub">Трекер показывает цифры. Диетолог говорит, что с ними делать.</p>
+      </div>
+      <div class="bento__grid">
+        <article class="bento__lead">
+          <h3>Норма корректируется по вашему весу</h3>
+          <p>
+            Записываете вес раз в несколько дней. Если дефицит есть, а вес
+            стоит две недели подряд, бот снижает норму на 10% и объясняет
+            почему. Не угадывает: считает по вашим данным.
+          </p>
+          <ul class="bento__list">
+            <li>Миффлин-Сан Жеору по вашим параметрам</li>
+            <li>Недельные задачи с измеримой целью</li>
+            <li>Предупреждение о дисбалансе БЖУ</li>
+          </ul>
         </article>
-        <article class="feature">
-          <h3>Норма под вас</h3>
-          <p>Расчёт по формуле Миффлина-Сан Жеору с учётом цели: снизить вес, поддержать или набрать.</p>
+        <article class="bento__cell">
+          <h3>Фото, текст, голос</h3>
+          <p>Тремя способами: снимок тарелки, описание словами или голосовое сообщение.</p>
         </article>
-        <article class="feature">
-          <h3>Коррекция по весу</h3>
-          <p>Записываете вес раз в несколько дней. Если тренд мимо цели две недели, бот скорректирует норму.</p>
+        <article class="bento__cell">
+          <h3>Правка оценки</h3>
+          <p>Половина порции, без масла, без соуса. Одно нажатие вместо ручного ввода.</p>
         </article>
-        <article class="feature">
-          <h3>Недельный отчёт</h3>
-          <p>Средние ккал, дни в цели, белок vs цель и измеримые задачи на неделю.</p>
+        <article class="bento__cell">
+          <h3>Русский и английский</h3>
+          <p>Два языка в боте и Mini App. Переключение в настройках.</p>
         </article>
-        <article class="feature">
-          <h3>Два языка</h3>
-          <p>Русский и английский интерфейс: бот и Mini App.</p>
-        </article>
-        <article class="feature">
+        <article class="bento__cell">
           <h3>Приватность</h3>
-          <p>Фото не хранятся. Полное удаление аккаунта и данных одной командой.</p>
+          <p>Фото не хранятся. Удаление аккаунта и данных одной командой.</p>
         </article>
       </div>
     </div>
   </section>
 
+  <!-- Тарифы: годовой доминирует -->
   <section id="pricing" class="pricing">
     <div class="wrap">
-      <h2 class="section__title">Тарифы</h2>
+      <div class="sec-head">
+        <h2 class="sec-title">Тарифы</h2>
+        <p class="sec-sub">Цена до оплаты. Без молчаливых списаний.</p>
+      </div>
       <div class="plans">
         <article class="plan">
           <h3 class="plan__name">Free</h3>
@@ -112,53 +160,66 @@
             <li>Дневник и дневной итог</li>
             <li>Базовая статистика</li>
           </ul>
-          <a class="btn btn--ghost" href="https://t.me/nbk0000000013_bot">Начать бесплатно</a>
+          <a class="btn btn--ghost" href="https://t.me/calsnap_bot">Начать бесплатно</a>
         </article>
-        <article class="plan plan--accent">
+        <article class="plan plan--dom">
           <p class="plan__badge">Выбор большинства</p>
-          <h3 class="plan__name">Pro год</h3>
-          <p class="plan__price">1 490 ₽ <span class="plan__period">/ год</span></p>
+          <h3 class="plan__name">Pro</h3>
+          <p class="plan__price">1 490 ₽<span class="plan__period">/год</span></p>
           <ul class="plan__list">
             <li>Без дневного лимита</li>
-            <li>Недельная статистика и тренды</li>
+            <li>Недельный отчёт и тренды</li>
+            <li>Коррекция нормы по весу</li>
             <li>ИИ-рекомендации и задачи</li>
-            <li>Приоритетная очередь</li>
+            <li>Экспорт дневника</li>
           </ul>
-          <a class="btn btn--primary" href="https://t.me/nbk0000000013_bot">Оформить Pro</a>
+          <a class="btn btn--primary" href="https://t.me/calsnap_bot">Оформить Pro</a>
         </article>
         <article class="plan">
           <h3 class="plan__name">Pro месяц</h3>
-          <p class="plan__price">199 ₽ <span class="plan__period">/ мес</span></p>
+          <p class="plan__price">199 ₽<span class="plan__period">/мес</span></p>
           <ul class="plan__list">
             <li>Все возможности Pro</li>
             <li>Отмена в один тап</li>
             <li>Без скрытых списаний</li>
           </ul>
-          <a class="btn btn--ghost" href="https://t.me/nbk0000000013_bot">Оформить Pro</a>
+          <a class="btn btn--ghost" href="https://t.me/calsnap_bot">Оформить Pro</a>
         </article>
       </div>
     </div>
   </section>
 
+  <!-- FAQ -->
   <section id="faq" class="faq">
     <div class="wrap">
-      <h2 class="section__title">Частые вопросы</h2>
-      <details class="faq__item">
-        <summary>Насколько точный подсчёт по фото?</summary>
-        <p>Как и все подобные сервисы, мы оцениваем с погрешностью 20-40%. Поэтому показываем диапазон и просим проверить порцию. Публикуем свой бенчмарк после тестов.</p>
+      <div class="sec-head">
+        <h2 class="sec-title">Частые вопросы</h2>
+      </div>
+      <details class="qa">
+        <summary>Насколько точен подсчёт по фото?</summary>
+        <p>Как и все подобные сервисы, мы оцениваем с погрешностью 20-40%. Поэтому показываем диапазон и просим проверить порцию. Свой бенчмарк публикуем.</p>
       </details>
-      <details class="faq__item">
+      <details class="qa">
         <summary>Куда деваются фото?</summary>
-        <p>Никуда. Фото не хранятся: ссылка на файл удаляется сразу после анализа. Аккаунт и данные удаляются командой /delete_me.</p>
+        <p>Никуда. Ссылка на файл удаляется сразу после анализа. Аккаунт и данные удаляются командой /delete_me.</p>
       </details>
-      <details class="faq__item">
+      <details class="qa">
         <summary>Это медицинский сервис?</summary>
         <p>Нет. Это нутриционные рекомендации. При заболеваниях и диетах консультируйтесь с врачом.</p>
       </details>
-      <details class="faq__item">
+      <details class="qa">
         <summary>Как оплатить?</summary>
-        <p>В боте: картой или СБП, Telegram Stars для международных пользователей. Оплата проходит в защищённом окне.</p>
+        <p>В Telegram: картой или Stars. Оплата проходит в защищённом окне, возврат через /paysupport.</p>
       </details>
+    </div>
+  </section>
+
+  <!-- Закрывающий CTA -->
+  <section class="closing">
+    <div class="wrap closing__inner">
+      <h2 class="closing__title">Первое фото сегодня</h2>
+      <p class="closing__sub">Одна минута, и дневник ведётся сам.</p>
+      <a class="btn btn--primary btn--lg" href="https://t.me/calsnap_bot">Открыть бота</a>
     </div>
   </section>
 
@@ -166,7 +227,7 @@
 
 <footer class="footer">
   <div class="wrap footer__inner">
-    <p class="footer__brand">CalSnap</p>
+    <p class="footer__brand" data-brand>CalSnap</p>
     <p class="footer__legal">Не медицинский сервис. Фото не хранятся.</p>
   </div>
 </footer>
