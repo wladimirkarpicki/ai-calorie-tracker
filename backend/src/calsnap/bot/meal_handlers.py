@@ -83,13 +83,12 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
 
     @router.message(F.text.regexp(BARCODE_RE))
     async def barcode(message: Message) -> None:
+        async with repo_factory() as repo:
+            lang = repo.lang_of(message.from_user.id)
         lookup = BarcodeLookup()      # OFF без ключа; perekus при наличии
         product = lookup.lookup(message.text.strip())
         if product is None:
-            await message.answer(
-                "Продукт не найден по штрихкоду. Пришли фото или напиши "
-                "название и вес."
-            )
+            await message.answer(i18n.t(lang, "barcode_not_found"))
             return
         grams = suggested_grams(product)
         text = _product_card(product, grams)
@@ -106,13 +105,15 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
             await call.answer("Продукт не найден", show_alert=True)
             return
         async with repo_factory() as repo:
+            lang = repo.lang_of(call.from_user.id)
             await _save_product_meal(repo, call.from_user.id,
                                             product, grams)
+            await repo.session.commit()
         await call.answer()
         await call.message.edit_reply_markup(None)
-        await call.message.answer(f"Записал: {product.name}, "
-                                  f"{product_kcal(product, grams):.0f} ккал. "
-                                  f"Дневник обновлён.")
+        await call.message.answer(i18n.fmt(
+            lang, "meal_saved", name=product.name,
+            kcal=product_kcal(product, grams)))
 
     @router.message(F.text.func(lambda t: bool(t) and not t.startswith("/")
                                  and len(t.split()) > 1
@@ -129,9 +130,7 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
                 api_key=settings.openrouter_api_key,
             )
         except Exception:
-            await message.answer(
-                "Не разобрал текст. Опиши блюда проще или пришли фото."
-            )
+            await message.answer(i18n.t(lang, "text_parse_error"))
             return
         lo, hi = _digest_kcal(digest)
         await state.update_data(
@@ -152,11 +151,15 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
 
     @router.callback_query(F.data == "text:done")
     async def text_record(call: CallbackQuery, state: FSMContext) -> None:
+        async with repo_factory() as repo:
+            lang = repo.lang_of(call.from_user.id)
         data = await state.get_data()
         payload = data.get("pending_digest")
         if not payload:
-            await call.answer("Черновик устарел, пришли текст ещё раз",
-                              show_alert=True)
+            await call.answer(
+                "Черновик устарел, пришли текст ещё раз" if lang == "ru"
+                else "Draft expired, send the text again",
+                show_alert=True)
             return
         digest = _digest_from_jsonable(payload)
         async with repo_factory() as repo:
@@ -167,7 +170,9 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
         await state.update_data(pending_digest=None)
         await call.answer()
         await call.message.edit_reply_markup(None)
-        await call.message.answer("Записал в дневник.")
+        async with repo_factory() as repo:
+            lang = repo.lang_of(call.from_user.id)
+        await call.message.answer(i18n.t(lang, "meal_saved_diary"))
 
     @router.callback_query(F.data == "text:edit")
     async def text_edit(call: CallbackQuery) -> None:

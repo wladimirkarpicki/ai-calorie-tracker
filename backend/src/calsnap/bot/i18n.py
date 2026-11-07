@@ -40,6 +40,28 @@ RU = {
     "photo_not_food": (
         "Не похоже на еду. Пришли фото блюда или напиши текстом, что съел."
     ),
+    "weight_parse_error": "Не разобрал вес. Пример: /weight 82.5",
+    "weight_logged": "Записал вес: {kg:.1f} кг.",
+    "reminders_help": (
+        "Напоминания: напомню, если с утра ничего не записано.\n\n"
+        "/reminders on - включить (по умолчанию 12:00)\n"
+        "/reminders 13:30 - сменить время\n"
+        "/reminders off - выключить"
+    ),
+    "reminders_on": "Напоминания включены.",
+    "reminders_off": "Напоминания выключены.",
+    "reminders_set": "Буду напоминать в {time}.",
+    "reminders_time_error": "Не понял время. Пример: /reminders 13:30",
+    "barcode_not_found": (
+        "Продукт не найден по штрихкоду. Пришли фото или напиши название "
+        "и вес."
+    ),
+    "meal_saved": "Записал: {name}, {kcal:.0f} ккал. Дневник обновлён.",
+    "text_parse_error": (
+        "Не разобрал текст. Опиши блюда проще или пришли фото."
+    ),
+    "meal_saved_diary": "Записисал в дневник.",
+    "save_grams": "Записать {g:.0f} г",
     "photo_blurry": (
         "Плохо видно блюдо. Пересними при дневном свете и добавь "
         "референс (ложку) для оценки порции."
@@ -169,6 +191,29 @@ EN = {
         "This does not look like food. Send a photo of a dish or type "
         "what you ate."
     ),
+    "weight_parse_error": "Could not parse the weight. Example: /weight 82.5",
+    "weight_logged": "Weight logged: {kg:.1f} kg.",
+    "reminders_help": (
+        "Reminders: I nudge you if nothing is logged since the morning.\n\n"
+        "/reminders on - switch on (default 12:00)\n"
+        "/reminders 13:30 - change time\n"
+        "/reminders off - switch off"
+    ),
+    "reminders_on": "Reminders switched on.",
+    "reminders_off": "Reminders switched off.",
+    "reminders_set": "I will remind at {time}.",
+    "reminders_time_error": "Could not parse. Example: /reminders 13:30",
+    "barcode_not_found": (
+        "Product not found by barcode. Send a photo or write the name "
+        "and weight."
+    ),
+    "meal_saved": "Saved: {name}, {kcal:.0f} kcal. Diary updated.",
+    "text_parse_error": (
+        "Could not parse the text. Describe the dishes simpler or send "
+        "a photo."
+    ),
+    "meal_saved_diary": "Saved to the diary.",
+    "save_grams": "Save {g:.0f} g",
     "photo_blurry": (
         "The dish is not visible well. Retake in daylight and add a "
         "reference (spoon) for the portion estimate."
