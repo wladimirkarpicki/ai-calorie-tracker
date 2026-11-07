@@ -234,7 +234,7 @@ async def analyze_voice(ctx, user_id: int, chat_id: int, message_id: int,
     from calsnap.vision.text import parse_text_meal
 
     try:
-        digest = parse_text_meal(
+        digest = await parse_text_meal(
             text=transcription.text,
             lang=lang,
             chain=settings.vision_chain,
