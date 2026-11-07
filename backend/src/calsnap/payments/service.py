@@ -98,6 +98,13 @@ class PaymentService:
                 provider_charge_id=verification.tx_hash,
                 payload={"amount_units": verification.amount_units},
             ))
+        if verification.result == VerifyResult.WRONG_AMOUNT:
+            # неверная сумма: платёж закрываем сразу, иначе он вечно
+            # висит pending и его перепровяет каждый cron
+            payment.status = PaymentStatus.FAILED.value
+            payment.provider_charge_id = verification.tx_hash or None
+            await self.repo.session.flush()
+            return "wrong_amount"
         return verification.result.value
 
     def _ton_verifier(self):
