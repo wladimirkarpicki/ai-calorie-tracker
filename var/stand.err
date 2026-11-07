@@ -1,2 +1,2 @@
-Failed to fetch updates - TelegramNetworkError: HTTP Client says - ClientOSError: [WinError 1236] The network connection was aborted by the local system
+Failed to fetch updates - TelegramNetworkError: HTTP Client says - ClientOSError: [WinError 121] The semaphore timeout period has expired
 Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 8801048982)

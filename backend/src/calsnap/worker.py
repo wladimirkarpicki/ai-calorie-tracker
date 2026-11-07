@@ -13,7 +13,7 @@ import logging
 from aiogram import Bot
 
 from calsnap.core.digest import DigestError
-from calsnap.vision.chain import VisionUnavailableError, analyze_image
+from calsnap.vision.chain import VisionUnavailableError
 from calsnap.vision.prompt import load_system_prompt
 
 logger = logging.getLogger(__name__)
@@ -47,49 +47,84 @@ def lang_text(lang: str, key: str) -> str:
 
 async def _analyze_with_fallback(image_bytes: bytes, system_prompt: str,
                                  settings, http_client):
-    """Бесплатный провайдер Google AI Studio с цепочкой моделей.
+    """Цепочка vision-провайдеров с автоматическим переключением.
 
-    Цепочка: gemini-3.5-flash-lite -> gemini-3.8-flash ->
-    gemini-flash-lite-latest (все из бесплатного тира). Каждая
-    переживает 503/429 на пике. OpenRouter НЕ используется: бесплатных
-    пригодных моделей там нет, платные противоречат договорённости
-    (docs/15). Код цепочки OpenRouter остаётся за флагом
-    VISION_PROVIDER=openrouter на случай аварий.
+    Порядок (проверено на реальном API 06-07.11.2026):
+
+    1. Google AI Studio free tier: gemini-3.5-flash-lite -> 3.8-flash ->
+       flash-lite-latest. Боевой провайдер, но с 07.11.2026 отдаёт
+       geo-блок "User location is not supported" - тогда цепочка идёт
+       дальше автоматически.
+    2. NVIDIA NIM: llama-3.2-90b-vision даёт валидный дигест (58,9 с),
+       но terms запрещают продакшен, поэтому резерв только для
+       тестового стенда.
+    3. OpenRouter цепочка: аварийный контур.
+
+    Провайдер переключается флагом VISION_PROVIDER: google (дефолт),
+    nvidia, openrouter.
     """
+    from calsnap.core.digest import DigestError
     from calsnap.vision.chain import (
         VisionResult,
         VisionUnavailableError,
+        analyze_image,
     )
     from calsnap.vision.google import GoogleVisionClient, GoogleVisionError
+    from calsnap.vision.nvidia import NvidiaVisionClient, NvidiaVisionError
 
     primary = getattr(settings, "vision_provider", "google")
-    if primary == "openrouter":
-        return analyze_image(
-            image_bytes=image_bytes,
-            system_prompt=system_prompt,
-            client=http_client,
-            api_key=settings.openrouter_api_key,
-            chain=settings.vision_chain,
-        )
+    order = [primary] + [p for p in ("google", "nvidia", "openrouter")
+                         if p != primary]
 
-    models = (
-        settings.google_vision_model,
-        "gemini-3.8-flash",
-        "gemini-flash-lite-latest",
-    )
     seen: list[str] = []
     last_error = None
-    for model in dict.fromkeys(models):
-        seen.append(model)
-        client = GoogleVisionClient(api_key=settings.google_ai_studio_key,
-                                    model=model)
-        try:
-            result = client.analyze(image_bytes, system_prompt)
-            return VisionResult(digest=result.digest, model=result.model)
-        except GoogleVisionError as exc:
-            last_error = exc
-            logger.warning("google vision %s failed: %s", model, exc)
-            continue
+    for provider in dict.fromkeys(order):
+        if provider == "google":
+            models = (
+                settings.google_vision_model,
+                "gemini-3.8-flash",
+                "gemini-flash-lite-latest",
+            )
+            for model in dict.fromkeys(models):
+                label = f"google:{model}"
+                seen.append(label)
+                client = GoogleVisionClient(
+                    api_key=settings.google_ai_studio_key, model=model)
+                try:
+                    result = client.analyze(image_bytes, system_prompt)
+                    return VisionResult(digest=result.digest,
+                                        model=result.model)
+                except GoogleVisionError as exc:
+                    last_error = exc
+                    logger.warning("vision %s failed: %s", label, exc)
+                    continue
+        elif provider == "nvidia":
+            label = "nvidia:llama-3.2-90b-vision"
+            seen.append(label)
+            try:
+                result = NvidiaVisionClient().analyze(
+                    image_bytes, system_prompt)
+                return VisionResult(digest=result.digest,
+                                    model=result.model)
+            except NvidiaVisionError as exc:
+                last_error = exc
+                logger.warning("vision %s failed: %s", label, exc)
+                continue
+        else:
+            label = "openrouter:chain"
+            seen.append(label)
+            try:
+                return analyze_image(
+                    image_bytes=image_bytes,
+                    system_prompt=system_prompt,
+                    client=http_client,
+                    api_key=settings.openrouter_api_key,
+                    chain=settings.vision_chain,
+                )
+            except (VisionUnavailableError, DigestError) as exc:
+                last_error = exc
+                logger.warning("vision %s failed: %s", label, exc)
+                continue
     raise VisionUnavailableError([f"{m}: {last_error}" for m in seen])
 
 

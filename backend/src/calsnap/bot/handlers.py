@@ -10,7 +10,7 @@ import logging
 
 from aiogram import F, Router
 from aiogram.enums import ChatAction
-from aiogram.filters import Command, CommandStart
+from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, KeyboardButton, Message, ReplyKeyboardMarkup
 
@@ -71,18 +71,6 @@ def i18n_texts(keys) -> set[str]:
 def build_router(settings: Settings, queue, repo_factory) -> Router:
     """queue: arq-клиент; repo_factory: async context manager -> Repository."""
     router = Router(name="calsnap")
-
-    @router.message(CommandStart())
-    async def cmd_start(message: Message, state: FSMContext) -> None:
-        await state.clear()
-        lang = settings.default_lang
-        async with repo_factory() as repo:
-            await repo.get_or_create_user(message.from_user.id, lang)
-            repo.remember_lang(message.from_user.id, lang)
-        await message.answer(
-            i18n.t(lang, "onboarding_goal"),
-            reply_markup=goal_keyboard(lang),
-        )
 
     @router.message(Command("privacy"))
     async def cmd_privacy(message: Message) -> None:

@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calsnap.bot.config import Settings
 from calsnap.bot.handlers import build_router
+from calsnap.bot.onboarding import build_onboarding_router
 from calsnap.core.digest import parse_digest
 from calsnap.db.models import Base
 from calsnap.db.repository import Repository
@@ -120,6 +121,8 @@ async def stack():
                         redis_url="redis://localhost:6379/0")
     dp = Dispatcher(storage=MemoryStorage())
     queue = FakeQueue()
+    # онбординг идёт первым: он владеет /start и состояниями
+    dp.include_router(build_onboarding_router(settings, repo_factory))
     dp.include_router(build_router(settings, queue, repo_factory))
     yield dp, queue, repo_factory
     await engine.dispose()
@@ -127,12 +130,13 @@ async def stack():
 
 @pytest.mark.asyncio
 async def test_start_sends_onboarding(stack):
+    """Первый шаг онбординга: вопрос про цель (не про еду)."""
     dp, _, _ = stack
     bot = StubBot()
     await dp.feed_update(bot, Update(update_id=1,
                                      message=make_message(text="/start")))
     texts = bot.last_texts()
-    assert any("Пришли фото еды" in text for text in texts)
+    assert any("Какая у тебя цель" in text for text in texts)
 
 
 @pytest.mark.asyncio
