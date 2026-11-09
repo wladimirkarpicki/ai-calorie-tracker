@@ -235,7 +235,7 @@ async def test_full_journey_photo(stack):
     # 4. приём записан в дневник
     async with repo_factory() as repo:
         user = await repo.get_or_create_user(USER_ID)
-        meals = await repo._day_meals(user, _today())
+        meals = await repo._day_meals(user, repo._today(user))
         assert len(meals) == 1
         assert meals[0].source == "photo"
         assert meals[0].kcal_min > 0
@@ -297,10 +297,5 @@ async def test_voice_journey(stack):
 
     async with repo_factory() as repo:
         user = await repo.get_or_create_user(USER_ID)
-        meals = await repo._day_meals(user, _today())
+        meals = await repo._day_meals(user, repo._today(user))
         assert len(meals) == 1, "голосовой приём не записан"
-
-
-def _today():
-    from datetime import date
-    return date.today()

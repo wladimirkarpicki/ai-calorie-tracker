@@ -564,7 +564,11 @@ class Repository:
         """Запись веса. Повторная запись за тот же день обновляется."""
         from datetime import UTC, datetime
 
-        day = date.today()
+        user = await self.get_or_create_user(user_id)
+        # День пользователя, а не серверный: CI в UTC писал вес на сутки
+        # не туда при часовом поясе восточнее UTC (баг класса QA-fix
+        # 07.11, найден красным CI 10.11).
+        day = self._today(user)
         existing = await self.session.get(Weight, (user_id, day))
         now = datetime.now(UTC)
         if existing is not None:
@@ -575,15 +579,13 @@ class Repository:
                               kg=Decimal(str(kg)), measured_at=now)
             self.session.add(existing)
         # вес в профиле тоже актуален
-        user = await self.get_or_create_user(user_id)
         user.weight_kg = Decimal(str(kg))
         await self.session.flush()
         return existing
 
     async def weight_points(self, user_id: int, days: int = 30) -> list:
-
-
-        since = date.today() - timedelta(days=days)
+        user = await self.get_or_create_user(user_id)
+        since = self._today(user) - timedelta(days=days)
         result = await self.session.execute(
             select(Weight)
             .where(Weight.user_id == user_id, Weight.day >= since)
@@ -601,7 +603,7 @@ class Repository:
         weight = float(user.weight_kg or 70)
         days = []
         for offset in range(6, -1, -1):
-            day = date.today() - timedelta(days=offset)
+            day = self._today(user) - timedelta(days=offset)
             meals = await self._day_meals(user, day)
             kcal = sum(((m.kcal_min or 0) + (m.kcal_max or 0)) / 2
                        for m in meals)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -44,7 +44,8 @@ async def test_weight_points_window(repo):
     from decimal import Decimal
 
     from calsnap.db.models import Weight
-    today = date.today()
+    user = await repo.get_or_create_user(2)
+    today = repo._today(user)
     for offset in (40, 20, 10, 0):
         repo.session.add(Weight(
             user_id=2, day=today - timedelta(days=offset),
@@ -73,7 +74,8 @@ async def test_weight_trend_plateau_reduces(repo):
     await repo.set_profile(4, sex="male", age=30, height_cm=180,
                            weight_kg=80, activity="sedentary",
                            goal="weight_loss")
-    today = date.today()
+    user = await repo.get_or_create_user(4)
+    today = repo._today(user)
     for i in range(21):                          # плато 3 недели
         repo.session.add(Weight(
             user_id=4, day=today - timedelta(days=20 - i), kg=Decimal("80.0"),

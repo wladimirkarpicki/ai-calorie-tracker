@@ -34,8 +34,8 @@ async def test_photo_dropped_immediately_by_default(repo):
                                      photo_ttl_hours=0,
                                      drop_photo_immediately=True)
     await repo.session.commit()
-    meals = await repo._day_meals(await repo.get_or_create_user(1),
-                                  _today())
+    user = await repo.get_or_create_user(1)
+    meals = await repo._day_meals(user, repo._today(user))
     assert meals[0].photo_file_id is None
 
 
@@ -47,8 +47,8 @@ async def test_photo_kept_when_ttl_configured(repo):
                                      photo_ttl_hours=24,
                                      drop_photo_immediately=False)
     await repo.session.commit()
-    meals = await repo._day_meals(await repo.get_or_create_user(1),
-                                  _today())
+    user = await repo.get_or_create_user(1)
+    meals = await repo._day_meals(user, repo._today(user))
     assert meals[0].photo_file_id == "FILE_ID_123"
 
 
@@ -63,11 +63,6 @@ async def test_purge_removes_expired_links(repo):
     purged = await repo.purge_expired_photos()
     await repo.session.commit()
     assert purged >= 1, "просроченная ссылка должна сниматься"
-    meals = await repo._day_meals(await repo.get_or_create_user(2),
-                                  _today())
+    user = await repo.get_or_create_user(2)
+    meals = await repo._day_meals(user, repo._today(user))
     assert meals[0].photo_file_id is None
-
-
-def _today():
-    from datetime import date
-    return date.today()
