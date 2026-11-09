@@ -120,6 +120,11 @@ RU = {
         "Полное удаление аккаунта и данных: /delete_me. "
         "Политика: /privacy. Не медицинский совет."
     ),
+    "account_deleted": (
+        "Аккаунт и все данные удалены: дневник, вес, профиль. "
+        "Учётные записи об оплате сохранены, это требование закона. "
+        "Нажми /start, если захочешь начать заново."
+    ),
     "activity_sedentary": "Сидячий",
     "activity_light": "Лёгкая",
     "activity_moderate": "Умеренная",
@@ -272,6 +277,11 @@ EN = {
         "Photos are not stored: the link is removed right after the "
         "analysis. Full account and data deletion: /delete_me. "
         "Policy: /privacy. Not medical advice."
+    ),
+    "account_deleted": (
+        "Account and all data deleted: diary, weight, profile. "
+        "Payment records are kept for accounting as required by law. "
+        "Press /start if you want to begin again."
     ),
     "activity_sedentary": "Sedentary",
     "activity_light": "Light",

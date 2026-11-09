@@ -89,11 +89,7 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
         async with repo_factory() as repo:
             await repo.request_delete(message.from_user.id)
             lang = repo.lang_of(message.from_user.id)
-        await message.answer(
-            "Аккаунт и данные будут удалены в течение 24 часов."
-            if lang == "ru" else
-            "The account and data will be deleted within 24 hours."
-        )
+        await message.answer(i18n.t(lang, "account_deleted"))
 
     @router.message(F.photo)
     async def handle_photo(message: Message, state: FSMContext) -> None:

@@ -21,6 +21,10 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from calsnap.bot import i18n
+
+# paywall-клавиатура живёт в handlers (единый вид обхода лимита),
+# handlers не импортирует meal_handlers, поэтому цикла нет.
+from calsnap.bot.handlers import paywall_keyboard
 from calsnap.core.barcode import (
     BarcodeLookup,
     Product,
@@ -29,6 +33,7 @@ from calsnap.core.barcode import (
     suggested_grams,
 )
 from calsnap.core.digest import Digest, DigestItem
+from calsnap.core.limits import is_exhausted
 from calsnap.core.nutrition import Macros, apply_range, energy_from_macros
 from calsnap.vision.text import parse_text_meal
 
@@ -85,6 +90,13 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
     async def barcode(message: Message) -> None:
         async with repo_factory() as repo:
             lang = repo.lang_of(message.from_user.id)
+            quota = await repo.quota_of(message.from_user.id)
+        if is_exhausted(quota):
+            await message.answer(
+                i18n.fmt(lang, "limit_reached",
+                         limit=settings.free_daily_limit),
+                reply_markup=paywall_keyboard(lang))
+            return
         lookup = BarcodeLookup()      # OFF без ключа; perekus при наличии
         product = lookup.lookup(message.text.strip())
         if product is None:
@@ -121,6 +133,14 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
     async def text_meal(message: Message, state: FSMContext) -> None:
         lang = i18n.normalize(
             message.from_user.language_code if message.from_user else None)
+        async with repo_factory() as repo:
+            quota = await repo.quota_of(message.from_user.id)
+        if is_exhausted(quota):
+            await message.answer(
+                i18n.fmt(lang, "limit_reached",
+                         limit=settings.free_daily_limit),
+                reply_markup=paywall_keyboard(lang))
+            return
         try:
             digest = parse_text_meal(
                 text=message.text,
