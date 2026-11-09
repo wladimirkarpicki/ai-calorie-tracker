@@ -53,7 +53,33 @@ class Repository:
                         created_at=datetime.now(UTC))
             self.session.add(user)
             await self.session.flush()
+        elif user.is_blocked:
+            # 152-ФЗ: после /delete_me данные удалены, аккаунт обезличен.
+            # Возврат пользователя = регистрация заново (аудит H-2: раньше
+            # флаг игнорировался и дневник/профиль продолжали работать).
+            self._reset_user(user, lang, tz)
         return user
+
+    @staticmethod
+    def _reset_user(user: User, lang: str, tz: str) -> None:
+        """Обезличивание строки пользователя (платежи остаются как учёт)."""
+        user.lang = lang
+        user.tz = tz
+        user.sex = None
+        user.birth_year = None
+        user.height_cm = None
+        user.weight_kg = None
+        user.activity = None
+        user.goal = None
+        user.norm_kcal = None
+        user.tariff = "free"
+        user.tariff_until = None
+        user.consent_pd_at = None
+        user.consent_photo_at = None
+        user.reminders_enabled = False
+        user.reminder_time = "12:00"
+        user.reminder_sent_at = None
+        user.is_blocked = False
 
     async def set_profile(self, user_id: int, **fields) -> User:
         user = await self.get_or_create_user(user_id)
@@ -492,7 +518,31 @@ class Repository:
         return int(result.scalar() or 0)
 
     async def request_delete(self, user_id: int) -> None:
-        user = await self.get_or_create_user(user_id)
+        """152-ФЗ: удаление аккаунта и персональных данных (аудит H-2).
+
+        Раньше ставился только is_blocked=True, при этом еда, вес и
+        профиль оставались в БД, а get_or_create_user игнорировал флаг.
+        Теперь удаляем весь контент пользователя сразу и обезличиваем
+        строку: платежи сохраняются как учётные записи (docs/16), но
+        персональных данных в них нет.
+        """
+        from sqlalchemy import delete, select
+
+        meal_ids = select(Meal.id).where(Meal.user_id == user_id)
+        await self.session.execute(
+            delete(MealItem).where(MealItem.meal_id.in_(meal_ids)))
+        await self.session.execute(
+            delete(Meal).where(Meal.user_id == user_id))
+        await self.session.execute(
+            delete(Weight).where(Weight.user_id == user_id))
+        await self.session.execute(
+            delete(DailyRollup).where(DailyRollup.user_id == user_id))
+        user = await self.session.get(User, user_id)
+        if user is None:
+            await self.session.flush()
+            return
+        self._reset_user(user, user.lang or "ru", user.tz or "Europe/Moscow")
+        user.created_at = datetime.now(UTC)
         user.is_blocked = True
         await self.session.flush()
 

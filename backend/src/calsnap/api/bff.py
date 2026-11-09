@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from calsnap.api.deps import repository_dependency
 from calsnap.bot.webappauth import InitDataError, check_webapp_signature
+from calsnap.core.limits import is_exhausted
 from calsnap.db.repository import Repository
 from calsnap.payments.cryptomus import CryptomusError, CryptomusRail
 
@@ -23,6 +24,19 @@ from calsnap.payments.cryptomus import CryptomusError, CryptomusRail
 class AuthUser(BaseModel):
     id: int
     lang: str = "ru"
+
+
+async def _require_quota(repo: Repository, user_id: int) -> None:
+    """Дневная квота распознаваний перед любым платным контуром.
+
+    Аудит H-1: эндпоинты Mini App не проверяли лимит - free-тариф
+    обходился, vision-цепочка и barcode-лукапы тратились без предела
+    (docs/23). 429 + понятный код для LimitBadge во фронте.
+    """
+    quota = await repo.quota_of(user_id)
+    if is_exhausted(quota):
+        raise HTTPException(status_code=429,
+                            detail="daily quota exceeded") from None
 
 
 def _digest_dict(digest) -> dict:
@@ -60,7 +74,8 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
 
     http_client = default_client()
 
-    def auth(user: str = Header(default="")) -> AuthUser:
+    def auth(user: str = Header(default="",
+                                alias="X-Telegram-Init-Data")) -> AuthUser:
         return require_user(user, settings)
 
     @app.get("/api/health")
@@ -184,6 +199,7 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         from calsnap.bot.meal_handlers import _save_product_meal
         from calsnap.core.barcode import BarcodeLookup, suggested_grams
 
+        await _require_quota(repo, user.id)
         barcode = str(payload.get("barcode", ""))
         grams = payload.get("grams")
         product = BarcodeLookup().lookup(barcode)
@@ -202,6 +218,7 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         """Текст -> дигест (цепочка vision) -> превью без записи."""
         from calsnap.vision.text import parse_text_meal
 
+        await _require_quota(repo, user.id)
         text = str(payload.get("text", ""))
         try:
             digest = await parse_text_meal(
@@ -222,6 +239,7 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         """Текст -> дигест -> запись приёма."""
         from calsnap.vision.text import parse_text_meal
 
+        await _require_quota(repo, user.id)
         text = str(payload.get("text", ""))
         try:
             digest = await parse_text_meal(
@@ -246,6 +264,7 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         from calsnap.bot.meal_handlers import _save_product_meal
         from calsnap.core.barcode import BarcodeLookup
 
+        await _require_quota(repo, user.id)
         barcode = str(payload.get("barcode", ""))
         grams = payload.get("grams") or 100
         product = BarcodeLookup().lookup(barcode)

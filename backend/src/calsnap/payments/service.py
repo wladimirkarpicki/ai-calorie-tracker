@@ -121,6 +121,9 @@ class PaymentService:
 
     async def apply_event(self, event: PaymentEvent) -> str:
         """Обработать событие: вернуть 'paid', 'duplicate' или 'ignored'."""
+        from sqlalchemy import update
+        from sqlalchemy.exc import IntegrityError
+
         payment = await self.repo.session.get(Payment, event.reference)
         if payment is None:
             return "ignored"
@@ -130,8 +133,30 @@ class PaymentService:
             payment.status = PaymentStatus.FAILED.value
             await self.repo.session.flush()
             return "failed"
-        payment.status = PaymentStatus.PAID.value
-        payment.provider_charge_id = event.provider_charge_id
+        # Атомарный переход в paid: гонка параллельных вебхуков
+        # решается на уровне БД (rowcount), а уникальный индекс
+        # provider_charge_id не даст применить один charge дважды
+        # (аудит H-4: раньше read-then-write без блокировки, тариф
+        # продлевался на каждый параллельный вебхук).
+        try:
+            result = await self.repo.session.execute(
+                update(Payment)
+                .where(Payment.id == event.reference,
+                       Payment.status != PaymentStatus.PAID.value)
+                .values(status=PaymentStatus.PAID.value,
+                        provider_charge_id=event.provider_charge_id,
+                        paid_at=datetime.now(UTC)))
+            await self.repo.session.flush()
+        except IntegrityError:
+            # тот же provider_charge_id уже применён: это дубль провайдера
+            await self.repo.session.rollback()
+            return "duplicate"
+        if result.rowcount != 1:
+            # строку успел перевести в paid другой вебхук: дубль
+            return "duplicate"
+        # Core-UPDATE не трогает ORM-объект в identity map: обновляем
+        # представление, чтобы вызывающий код видел charge и paid_at.
+        await self.repo.session.refresh(payment)
         await self._grant_pro(payment.user_id, payment.sku)
         await self.repo.session.flush()
         return "paid"

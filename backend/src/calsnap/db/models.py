@@ -11,6 +11,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -138,6 +139,12 @@ class FoodRef(Base):
 
 class Payment(Base):
     __tablename__ = "payments"
+    # Один провайдерный charge = одна выдача Pro: уникальный индекс
+    # закрывает гонку параллельных вебхуков на уровне БД (аудит H-4).
+    __table_args__ = (
+        Index("uq_payments_provider_charge_id", "provider_charge_id",
+              unique=True),
+    )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
