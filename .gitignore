@@ -11,3 +11,6 @@ results/*.json
 results/*.csv
 .DS_Store
 var/
+pytest-of-*/
+.venv/
+.calsnap-round.lock/
