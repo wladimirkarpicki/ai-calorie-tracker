@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -31,5 +32,13 @@ def tmp_path(tmp_path_factory, request):
     if override:
         per_test = Path(override) / _slug(request.node.nodeid)
         if per_test.is_dir():
+            # Каталог создаётся инструменте и переживает прогон: чистим
+            # содержимое, иначе состояние прошлого запуска утекает в тест
+            # (изоляция tmp_path восстановлена на уровне файлов).
+            for entry in per_test.iterdir():
+                if entry.is_dir():
+                    shutil.rmtree(entry, ignore_errors=True)
+                else:
+                    entry.unlink(missing_ok=True)
             return per_test
     return tmp_path_factory.mktemp(request.node.name)
