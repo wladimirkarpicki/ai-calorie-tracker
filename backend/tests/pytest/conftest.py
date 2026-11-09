@@ -1,0 +1,35 @@
+"""Общий conftest async-тестов.
+
+Один оверрайд, и только для песочницы: на Windows-сессиях DSH дочерний
+процесс не может создавать каталоги (os.mkdir -> WinError 5), поэтому
+штатный tmp_path падает на setup с PermissionError. Переменная
+CALSNAP_SANDBOX_TMP_DIR указывает на существующий каталог (его создаёт
+инструмент, не python), и tmp_path возвращает его. Без переменной
+поведение ровно как у встроенной фикстуры pytest: уникальный каталог
+на тест. CI и обычные прогоны переменную не задают.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+from pathlib import Path
+
+import pytest
+
+
+def _slug(nodeid: str) -> str:
+    """Стабильное имя каталога для nodeid (создаётся инструментом)."""
+    clean = re.sub(r"[^0-9A-Za-z_.-]", "_", nodeid)[:80]
+    return f"{clean}-{hashlib.sha1(nodeid.encode()).hexdigest()[:8]}"
+
+
+@pytest.fixture
+def tmp_path(tmp_path_factory, request):
+    override = os.getenv("CALSNAP_SANDBOX_TMP_DIR")
+    if override:
+        per_test = Path(override) / _slug(request.node.nodeid)
+        if per_test.is_dir():
+            return per_test
+    return tmp_path_factory.mktemp(request.node.name)

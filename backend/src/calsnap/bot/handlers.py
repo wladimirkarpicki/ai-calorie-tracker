@@ -70,6 +70,27 @@ def i18n_texts(keys) -> set[str]:
     return texts
 
 
+def privacy_text(settings: Settings, lang: str) -> str:
+    """Текст /privacy: полная политика только после публикации (152-ФЗ).
+
+    Публикация включается явно (PRIVACY_PUBLISHED=1) и требует заполненного
+    оператора (PRIVACY_OPERATOR): без него текст остаётся черновиком с
+    пустыми полями, а /privacy отдаёт короткую заметку. Механика BLK-9.
+    """
+    if not (settings.privacy_published and settings.privacy_operator):
+        return i18n.t(lang, "privacy_not_published")
+    unknown = ("не заполнено" if i18n.normalize(lang) == "ru"
+               else "not filled in")
+    return i18n.fmt(
+        lang, "privacy_full",
+        operator=settings.privacy_operator,
+        contact=settings.privacy_contact or unknown,
+        location=settings.privacy_location or unknown,
+        providers=settings.privacy_providers or unknown,
+        transborder=settings.privacy_transborder or unknown,
+    )
+
+
 def build_router(settings: Settings, queue, repo_factory) -> Router:
     """queue: arq-клиент; repo_factory: async context manager -> Repository."""
     router = Router(name="calsnap")
@@ -77,8 +98,8 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
     @router.message(Command("privacy"))
     async def cmd_privacy(message: Message) -> None:
         async with repo_factory() as repo:
-            lang = repo.lang_of(message.from_user.id)
-        await message.answer(i18n.t(lang, "privacy_note"))
+            lang = await repo.lang_of(message.from_user.id)
+        await message.answer(privacy_text(settings, lang))
 
     @router.message(Command("paysupport"))
     async def cmd_paysupport(message: Message) -> None:
@@ -88,7 +109,7 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
     async def cmd_delete_me(message: Message) -> None:
         async with repo_factory() as repo:
             await repo.request_delete(message.from_user.id)
-            lang = repo.lang_of(message.from_user.id)
+            lang = await repo.lang_of(message.from_user.id)
         await message.answer(i18n.t(lang, "account_deleted"))
 
     @router.message(F.photo)
@@ -96,7 +117,7 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
         user_id = message.from_user.id
         async with repo_factory() as repo:
             quota = await repo.quota_of(user_id)
-            lang = repo.lang_of(user_id)
+            lang = await repo.lang_of(user_id)
         if is_exhausted(quota):
             await message.answer(
                 i18n.fmt(lang, "limit_reached", limit=settings.free_daily_limit),
@@ -120,7 +141,7 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
         user_id = message.from_user.id
         async with repo_factory() as repo:
             quota = await repo.quota_of(user_id)
-            lang = repo.lang_of(user_id)
+            lang = await repo.lang_of(user_id)
         if is_exhausted(quota):
             await message.answer(
                 i18n.fmt(lang, "limit_reached", limit=settings.free_daily_limit),
@@ -146,14 +167,14 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
     @router.message(F.text.in_(i18n_texts(("menu_today",))))
     async def cmd_today(message: Message) -> None:
         async with repo_factory() as repo:
-            lang = repo.lang_of(message.from_user.id)
+            lang = await repo.lang_of(message.from_user.id)
             text = await repo.render_today(message.from_user.id, lang)
         await message.answer(text, reply_markup=main_keyboard(lang))
 
     @router.message(F.text.in_(i18n_texts(("menu_week",))))
     async def cmd_week_btn(message: Message) -> None:
         async with repo_factory() as repo:
-            lang = repo.lang_of(message.from_user.id)
+            lang = await repo.lang_of(message.from_user.id)
             payload = await repo.weekly_payload(message.from_user.id, lang)
         lines = [
             (f"Средние {int(payload['avg_kcal'])} ккал/день при норме "
@@ -171,7 +192,7 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
     @router.message(F.text.in_(i18n_texts(("menu_weight",))))
     async def cmd_weight_btn(message: Message) -> None:
         async with repo_factory() as repo:
-            lang = repo.lang_of(message.from_user.id)
+            lang = await repo.lang_of(message.from_user.id)
             payload = await repo.weight_trend_payload(message.from_user.id,
                                                      lang)
         if payload["points"] < 2:
@@ -193,7 +214,7 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
     @router.message(F.text.in_(i18n_texts(("menu_advice",))))
     async def cmd_advice(message: Message) -> None:
         async with repo_factory() as repo:
-            lang = repo.lang_of(message.from_user.id)
+            lang = await repo.lang_of(message.from_user.id)
             payload = await repo.advice_payload(message.from_user.id, lang)
         advice = payload.get("advice") or []
         if not advice:
@@ -209,7 +230,7 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
     async def meal_done(call: CallbackQuery) -> None:
         async with repo_factory() as repo:
             await repo.confirm_last_meal(call.from_user.id)
-            lang = repo.lang_of(call.from_user.id)
+            lang = await repo.lang_of(call.from_user.id)
             text = await repo.render_today(call.from_user.id, lang)
         await call.answer()
         await call.message.answer(text)
@@ -218,7 +239,7 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
     async def meal_half(call: CallbackQuery) -> None:
         async with repo_factory() as repo:
             await repo.scale_last_meal(call.from_user.id, 0.5)
-            lang = repo.lang_of(call.from_user.id)
+            lang = await repo.lang_of(call.from_user.id)
             text = await repo.render_pending_meal(call.from_user.id, lang)
         await call.answer()
         if text:

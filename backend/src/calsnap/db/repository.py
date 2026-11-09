@@ -102,9 +102,21 @@ class Repository:
         await self.session.flush()
         return user
 
-    def lang_of(self, user_id: int) -> str:  # быстрый путь, кеш на уровне бота
+    async def lang_of(self, user_id: int) -> str:
+        """Язык пользователя: кеш на уровне репозитория, затем БД.
+
+        Раньше читался только per-instance кеш, который вне онбординга
+        никто не заполнял: новый Repository создаётся на каждый апдейт,
+        поэтому все ответы бота уезжали на русском (баг найден в раунде
+        политики 152-ФЗ: EN-пользователь получал RU-текст /privacy).
+        """
         cached = getattr(self, "_langs", {})
-        return cached.get(user_id, "ru")
+        if user_id in cached:
+            return cached[user_id]
+        user = await self.session.get(User, user_id)
+        lang = (user.lang if user and user.lang else "ru")
+        self.remember_lang(user_id, lang)
+        return lang
 
     def remember_lang(self, user_id: int, lang: str) -> None:
         if not hasattr(self, "_langs"):

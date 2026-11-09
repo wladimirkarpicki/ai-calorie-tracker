@@ -32,6 +32,15 @@ class Settings:
     use_webhook: bool = False
     webhook_base_url: str = ""
     vision_chain: tuple[str, ...] = ("stealth/crouton-alpha",)
+    # 152-ФЗ: полная политика /privacy публикуется только после
+    # утверждения текста заказчиком (BLK-9) и заполнения полей
+    # оператора. До этого /privacy отдаёт короткую заметку.
+    privacy_published: bool = False
+    privacy_operator: str = ""
+    privacy_contact: str = ""
+    privacy_location: str = ""
+    privacy_providers: str = ""
+    privacy_transborder: str = ""
 
 
 def load_settings() -> Settings:
@@ -54,4 +63,10 @@ def load_settings() -> Settings:
         free_daily_limit=int(os.getenv("FREE_DAILY_LIMIT", "5")),
         use_webhook=_bool("USE_WEBHOOK"),
         webhook_base_url=os.getenv("WEBHOOK_BASE_URL", ""),
+        privacy_published=_bool("PRIVACY_PUBLISHED"),
+        privacy_operator=os.getenv("PRIVACY_OPERATOR", ""),
+        privacy_contact=os.getenv("PRIVACY_CONTACT", ""),
+        privacy_location=os.getenv("PRIVACY_LOCATION", ""),
+        privacy_providers=os.getenv("PRIVACY_PROVIDERS", ""),
+        privacy_transborder=os.getenv("PRIVACY_TRANSBORDER", ""),
     )

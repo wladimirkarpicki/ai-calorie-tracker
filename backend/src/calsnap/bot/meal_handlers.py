@@ -89,7 +89,7 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
     @router.message(F.text.regexp(BARCODE_RE))
     async def barcode(message: Message) -> None:
         async with repo_factory() as repo:
-            lang = repo.lang_of(message.from_user.id)
+            lang = await repo.lang_of(message.from_user.id)
             quota = await repo.quota_of(message.from_user.id)
         if is_exhausted(quota):
             await message.answer(
@@ -117,7 +117,7 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
             await call.answer("Продукт не найден", show_alert=True)
             return
         async with repo_factory() as repo:
-            lang = repo.lang_of(call.from_user.id)
+            lang = await repo.lang_of(call.from_user.id)
             await _save_product_meal(repo, call.from_user.id,
                                             product, grams)
             await repo.session.commit()
@@ -172,7 +172,7 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
     @router.callback_query(F.data == "text:done")
     async def text_record(call: CallbackQuery, state: FSMContext) -> None:
         async with repo_factory() as repo:
-            lang = repo.lang_of(call.from_user.id)
+            lang = await repo.lang_of(call.from_user.id)
         data = await state.get_data()
         payload = data.get("pending_digest")
         if not payload:
@@ -191,7 +191,7 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
         await call.answer()
         await call.message.edit_reply_markup(None)
         async with repo_factory() as repo:
-            lang = repo.lang_of(call.from_user.id)
+            lang = await repo.lang_of(call.from_user.id)
         await call.message.answer(i18n.t(lang, "meal_saved_diary"))
 
     @router.callback_query(F.data == "text:edit")

@@ -16,7 +16,7 @@ def build_weight_router(repo_factory) -> Router:
     @router.message(Command("weight"))
     async def cmd_weight(message: Message) -> None:
         async with repo_factory() as repo:
-            lang = repo.lang_of(message.from_user.id)
+            lang = await repo.lang_of(message.from_user.id)
         parts = (message.text or "").replace(",", ".").split()
         if len(parts) < 2:
             await message.answer(
@@ -59,7 +59,7 @@ def build_weight_router(repo_factory) -> Router:
     @router.message(Command("trend"))
     async def cmd_trend(message: Message) -> None:
         async with repo_factory() as repo:
-            lang = repo.lang_of(message.from_user.id)
+            lang = await repo.lang_of(message.from_user.id)
             payload = await repo.weight_trend_payload(message.from_user.id,
                                                      lang)
         trend = payload["trend"]
@@ -86,7 +86,7 @@ def build_weight_router(repo_factory) -> Router:
         text = (message.text or "").strip()
         parts = text.split()
         async with repo_factory() as repo:
-            lang = repo.lang_of(message.from_user.id)
+            lang = await repo.lang_of(message.from_user.id)
             if len(parts) == 1:
                 if lang == "ru":
                     await message.answer(
@@ -137,7 +137,7 @@ def build_weight_router(repo_factory) -> Router:
     async def cmd_week(message: Message) -> None:
         """Недельный отчёт и задачи от диетолога."""
         async with repo_factory() as repo:
-            lang = repo.lang_of(message.from_user.id)
+            lang = await repo.lang_of(message.from_user.id)
             payload = await repo.weekly_payload(message.from_user.id, lang)
         lines = [
             "Неделя: средние {a} ккал/день при норме {n}".format(
