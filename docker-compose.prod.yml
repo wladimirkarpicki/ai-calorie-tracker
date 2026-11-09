@@ -1,5 +1,7 @@
 # Прод-стенд: сервисы из предсобранных образов GHCR (IMAGE_TAG),
-# продакшен-переменные приходят из .env на сервере, nginx на 80.
+# продакшен-переменные приходят из .env на сервере.
+# TLS: nginx терминирует HTTPS (deploy/nginx.conf, template), сертификаты
+# Let's Encrypt через certbot с webroot-верификацией (docs/20).
 #   IMAGE_TAG=prod-xxx docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 
 services:
@@ -28,3 +30,45 @@ services:
     restart: always
     ports:
       - "80:80"
+      - "443:443"
+    environment:
+      CALSNAP_DOMAIN: ${CALSNAP_DOMAIN:?CALSNAP_DOMAIN required, e.g. app.calsnap.app}
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/templates/default.conf.template:ro
+      - certs:/etc/letsencrypt:ro
+      - certbot-webroot:/var/www/certbot
+
+  # ACME: первичный выпуск сертификата (одноразово, затем только renew).
+  certbot-init:
+    image: certbot/certbot:v2.11.0
+    restart: "no"
+    entrypoint: "/bin/sh -c"
+    command: >
+      'certbot certonly --webroot -w /var/www/certbot -d ${CALSNAP_DOMAIN}
+      --non-interactive --agree-tos --keep-until-expiring -m ${CALSNAP_ACME_EMAIL:-admin@calsnap.app}'
+    volumes:
+      - certs:/etc/letsencrypt
+      - certbot-webroot:/var/www/certbot
+    environment:
+      CALSNAP_DOMAIN: ${CALSNAP_DOMAIN:?CALSNAP_DOMAIN required, e.g. app.calsnap.app}
+
+  # ACME: продление каждые 12 часов (webroot).
+  certbot:
+    image: certbot/certbot:v2.11.0
+    restart: unless-stopped
+    entrypoint: "/bin/sh -c"
+    command: >
+      'trap exit TERM;
+      while :; do
+        certbot renew --webroot -w /var/www/certbot --quiet;
+        sleep 12h & wait $${!};
+      done'
+    volumes:
+      - certs:/etc/letsencrypt
+      - certbot-webroot:/var/www/certbot
+    environment:
+      CALSNAP_DOMAIN: ${CALSNAP_DOMAIN:?CALSNAP_DOMAIN required, e.g. app.calsnap.app}
+
+volumes:
+  certs:
+  certbot-webroot:
