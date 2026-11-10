@@ -77,6 +77,22 @@ vs baseline). Тесты: backend/tests/pytest/test_accuracy.py (метрики)
 test_accuracy_report.py (раннер, без сети), сборщик -
 test_build_fixtures.py.
 
+### Гео-блок Google (проверено 10.11.2026 из раунда)
+
+Сессия раунда уходит в сеть с белорусского IP (Lida, AS6697), и
+gemini-*-generateContent отвечает HTTP 400 FAILED_PRECONDITION
+"User location is not supported for the API use" на каждый запрос:
+все 12 фикстур ушли в invalid_record, живой прогон из раунда
+невозможен (артефакт: results/accuracy-20261110-050255.json). 06.11 тот
+же ключ с круглой сессии работал, значит гео-проверка зависит от
+исходящего IP, а не от ключа. Для боевого зрения это тот же вопрос, что
+BLK-5: если бэкенд стоит в РФ/BY, вызовы Gemini API из него тоже не
+пройдут - решение заказчику (BLK-13). Сам прогон: запустить из
+терминала заказчика (или CI вне РФ/BY) с ключом в .env, отчёт уйдёт в
+results/. Провайдеры для раундов: HF datasets-server (фикстуры) работает
+с любого IP, Cloudflare ждёт лицензию (BLK-1), OpenRouter и NVIDIA NIM
+без действующих ключей.
+
 ## Качество ответа (валидность, стабильность)
 
 ```

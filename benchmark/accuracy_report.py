@@ -24,6 +24,9 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# benchmark живёт вне backend: при запуске из shell sys.path содержит
+# каталог скрипта, но не корень репозитория и не backend/src
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "backend" / "src"))
 
 from benchmark.accuracy import (  # noqa: E402
