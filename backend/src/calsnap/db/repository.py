@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from calsnap.core.digest import Digest, DigestError
+from calsnap.core.export import ExportItem
 from calsnap.core.limits import FREE_DAILY_LIMIT, PRO_FAIR_USE_DAILY
 from calsnap.core.norm import Profile, daily_norm_kcal
 from calsnap.core.weekly import DayFact, analyze_week, task_texts
@@ -767,6 +768,175 @@ class Repository:
                 for a in items
             ],
         }
+
+    # ---------- экспорт данных (152-ФЗ, ст. 20) ----------
+
+    async def _all_meals(self, user_id: int) -> list[Meal]:
+        """Все приёмы пользователя с составом (для выгрузки и аудита)."""
+        result = await self.session.execute(
+            select(Meal)
+            .options(selectinload(Meal.items))
+            .where(Meal.user_id == user_id, Meal.status != "deleted")
+            .order_by(Meal.eaten_at, Meal.id)
+        )
+        return list(result.scalars().all())
+
+    async def _all_weights(self, user_id: int) -> list[Weight]:
+        result = await self.session.execute(
+            select(Weight)
+            .where(Weight.user_id == user_id)
+            .order_by(Weight.day)
+        )
+        return list(result.scalars().all())
+
+    async def export_items(self, user_id: int) -> list[ExportItem]:
+        """Плоские строки CSV-дневника: одна на ингредиент приёма.
+
+        Дата и время берутся в таймзоне пользователя: выгрузка читается
+        глазами субъекта данных, а не серверным UTC.
+        """
+        user = await self.get_or_create_user(user_id)
+        rows: list[ExportItem] = []
+        for meal in await self._all_meals(user_id):
+            local = self._local_stamp(user, meal.eaten_at)
+            for item in meal.items:
+                if item.hidden:
+                    continue
+                rows.append(ExportItem(
+                    day=local[0],
+                    time=local[1],
+                    eaten_at_utc=self._utc_stamp(meal.eaten_at),
+                    meal_id=meal.id,
+                    meal_type=meal.meal_type,
+                    source=meal.source,
+                    status=meal.status,
+                    dish=item.name_matched or item.name_raw,
+                    grams=float(item.grams or 0),
+                    kcal_min=meal.kcal_min,
+                    kcal_max=meal.kcal_max,
+                    protein_g=item.protein_g,
+                    fat_g=item.fat_g,
+                    carbs_g=item.carbs_g,
+                    alcohol_g=None,
+                    confidence=item.confidence,
+                    model=meal.model,
+                    photo_retained=bool(meal.photo_file_id),
+                ))
+            if not meal.items:
+                # приём без состава (ручной ввод): всё равно попадает
+                # в выгрузку одной строкой
+                rows.append(ExportItem(
+                    day=local[0],
+                    time=local[1],
+                    eaten_at_utc=self._utc_stamp(meal.eaten_at),
+                    meal_id=meal.id,
+                    meal_type=meal.meal_type,
+                    source=meal.source,
+                    status=meal.status,
+                    dish="блюдо",
+                    grams=0,
+                    kcal_min=meal.kcal_min,
+                    kcal_max=meal.kcal_max,
+                    protein_g=meal.protein_g,
+                    fat_g=meal.fat_g,
+                    carbs_g=meal.carbs_g,
+                    alcohol_g=meal.alcohol_g,
+                    confidence=meal.confidence,
+                    model=meal.model,
+                    photo_retained=bool(meal.photo_file_id),
+                ))
+        return rows
+
+    async def export_data(self, user_id: int, lang: str = "ru") -> dict:
+        """Полный набор данных пользователя (CSV-дневник + JSON-архив).
+
+        152-ФЗ ст. 20: субъект вправе получить информацию о своих данных
+        и получить их в машиночитаемом виде. Удалённые приёмы
+        (status="deleted") не выгружаются: они удалены и для субъекта,
+        как и в дневнике. Платёжные записи остаются учётом (docs/16) и
+        в выгрузку не входят.
+        """
+        user = await self.get_or_create_user(user_id)
+        meals = await self._all_meals(user_id)
+        weights = await self._all_weights(user_id)
+        return {
+            "generated_at": self._utc_stamp(datetime.now(UTC)),
+            "profile": {
+                "user_id": user_id,
+                "lang": user.lang,
+                "tz": user.tz,
+                "created_at": self._utc_stamp(user.created_at),
+                "sex": user.sex,
+                "birth_year": user.birth_year,
+                "height_cm": user.height_cm,
+                "weight_kg": float(user.weight_kg) if user.weight_kg else None,
+                "activity": user.activity,
+                "goal": user.goal,
+                "norm_kcal": user.norm_kcal,
+                "tariff": user.tariff,
+                "tariff_until": self._utc_stamp(user.tariff_until),
+                "reminders_enabled": user.reminders_enabled,
+                "reminder_time": user.reminder_time,
+                "consent_pd_at": self._utc_stamp(user.consent_pd_at),
+                "consent_photo_at": self._utc_stamp(user.consent_photo_at),
+            },
+            "meals": [{
+                "id": m.id,
+                "eaten_at_utc": self._utc_stamp(m.eaten_at),
+                "meal_type": m.meal_type,
+                "source": m.source,
+                "status": m.status,
+                "kcal_min": m.kcal_min,
+                "kcal_max": m.kcal_max,
+                "protein_g": m.protein_g,
+                "fat_g": m.fat_g,
+                "carbs_g": m.carbs_g,
+                "alcohol_g": m.alcohol_g,
+                "confidence": m.confidence,
+                "model": m.model,
+                "photo_retained": bool(m.photo_file_id),
+                "items": [{
+                    "dish": i.name_matched or i.name_raw,
+                    "grams": i.grams,
+                    "kcal_min": i.kcal_min,
+                    "kcal_max": i.kcal_max,
+                    "protein_g": i.protein_g,
+                    "fat_g": i.fat_g,
+                    "carbs_g": i.carbs_g,
+                    "confidence": i.confidence,
+                    "hidden": i.hidden,
+                    "correction_note": i.correction_note,
+                } for i in m.items],
+            } for m in meals],
+            "weights": [{
+                "day": w.day.isoformat(),
+                "kg": w.kg,
+                "measured_at_utc": self._utc_stamp(w.measured_at),
+                "source": "weight",
+            } for w in weights],
+            "note": ("Данные субъекта персональных данных (152-ФЗ ст. 20). "
+                     "Платёжные записи - учёт, не ПД."
+                     if lang == "ru" else
+                     "Personal data of the data subject (152-FZ art. 20). "
+                     "Payment records are accounting, not personal data."),
+        }
+
+    @staticmethod
+    def _utc_stamp(value: datetime | None) -> str | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.astimezone(UTC).isoformat()
+
+    def _local_stamp(self, user: User, value: datetime) -> tuple[str, str]:
+        """Локальная дата и время приёма в таймзоне пользователя."""
+        from zoneinfo import ZoneInfo
+
+        tz = ZoneInfo(user.tz or "UTC")
+        stamp = value if value.tzinfo else value.replace(tzinfo=UTC)
+        local = stamp.astimezone(tz)
+        return local.date().isoformat(), local.strftime("%H:%M")
 
 
 def max_streak(bars: list[dict], norm: int) -> int:

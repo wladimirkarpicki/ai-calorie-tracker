@@ -33,6 +33,7 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
              KeyboardButton(text=i18n.t(lang, "menu_weight"))],
             [KeyboardButton(text=i18n.t(lang, "menu_profile")),
              KeyboardButton(text=i18n.t(lang, "menu_tariff"))],
+            [KeyboardButton(text=i18n.t(lang, "menu_export"))],
         ],
         resize_keyboard=True,
     )
@@ -111,6 +112,37 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
             await repo.request_delete(message.from_user.id)
             lang = await repo.lang_of(message.from_user.id)
         await message.answer(i18n.t(lang, "account_deleted"))
+
+    @router.message(Command("export"))
+    @router.message(F.text.in_(i18n_texts(("menu_export",))))
+    async def cmd_export(message: Message) -> None:
+        """152-ФЗ ст. 20: субъект забирает свои данные машиночитаемо.
+
+        CSV-дневник уходит документом (одна строка на ингредиент),
+        JSON-архив доступен в Mini App (GET /api/export). Удалённые
+        приёмы в выгрузку не попадают, платежи остаются учётом.
+        """
+        from aiogram.types import BufferedInputFile
+
+        from calsnap.core.export import (
+            build_meals_csv,
+            export_filename,
+            export_summary,
+        )
+
+        user_id = message.from_user.id
+        async with repo_factory() as repo:
+            lang = await repo.lang_of(user_id)
+            data = await repo.export_data(user_id, lang)
+            items = await repo.export_items(user_id)
+        summary = export_summary({**data, "items": items})
+        # BOM: Excel на Windows без него ломает кириллицу в UTF-8 CSV
+        csv_text = "\ufeff" + build_meals_csv(items)
+        document = BufferedInputFile(csv_text.encode("utf-8"),
+                                     filename=export_filename("csv"))
+        await message.answer_document(document, caption=i18n.fmt(
+            lang, "export_caption", meals=summary["meals"],
+            weights=summary["weights"]))
 
     @router.message(F.photo)
     async def handle_photo(message: Message, state: FSMContext) -> None:

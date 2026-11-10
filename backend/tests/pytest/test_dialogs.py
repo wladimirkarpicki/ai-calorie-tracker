@@ -222,3 +222,47 @@ async def test_voice_enqueues_job(stack):
                                     duration=12))))
     assert len(queue.jobs) == 1
     assert queue.jobs[0]["name"] == "analyze_voice"
+
+
+@pytest.mark.asyncio
+async def test_export_sends_csv_document(stack):
+    """/export: документ с выгрузкой и подпись с цифрами (152-ФЗ ст. 20)."""
+    dp, _, repo_factory = stack
+    digest = parse_digest({
+        "dish": "Плов", "total_grams": 320, "confidence": 0.7,
+        "items": [{"name": "рис", "grams": 180, "confidence": 0.8}],
+        "range_pct": 15,
+    })
+    async with repo_factory() as repo:
+        await repo.save_meal_from_digest(USER_ID, digest, "test:free")
+        await repo.add_weight(USER_ID, 82.4)
+        await repo.session.commit()
+    bot = StubBot()
+    await dp.feed_update(bot, Update(update_id=7,
+                                     message=make_message(text="/export")))
+    sent = [c for c in bot.calls if type(c).__name__ == "SendDocument"]
+    assert len(sent) == 1
+    caption = sent[0].caption or ""
+    assert "1 приёмов" in caption          # цифры берутся из выгрузки
+    assert "1 взвешиваний" in caption
+    assert "/delete_me" in caption
+    payload = _document_payload(sent[0])
+    text = payload.decode("utf-8")
+    assert text.startswith("\ufeff")            # BOM: Excel + кириллица
+    assert "day,time,eaten_at_utc" in text
+    assert "рис" in text
+
+
+def _document_payload(method) -> bytes:
+    """Байты файла из SendDocument: BufferedInputFile лежит в document."""
+    document = method.document
+    data = getattr(document, "data", None)
+    if isinstance(data, (bytes, bytearray)):
+        return bytes(data)
+    # aiogram оборачивает входной файл: content виден через .file или docs
+    inner = getattr(document, "file", None)
+    if inner is not None:
+        data = getattr(inner, "data", None)
+        if isinstance(data, (bytes, bytearray)):
+            return bytes(data)
+    raise AssertionError(f"no payload in {type(document).__name__}")

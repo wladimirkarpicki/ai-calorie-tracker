@@ -35,6 +35,7 @@ RU = {
     "menu_advice": "Рекомендации",
     "menu_profile": "Профиль",
     "menu_tariff": "Тариф",
+    "menu_export": "Экспорт",
     "menu_help": "Помощь",
     "photo_progress": "Анализирую фото. Обычно 5-10 секунд.",
     "photo_not_food": (
@@ -52,6 +53,11 @@ RU = {
     "reminders_off": "Напоминания выключены.",
     "reminders_set": "Буду напоминать в {time}.",
     "reminders_time_error": "Не понял время. Пример: /reminders 13:30",
+    "export_caption": (
+        "Ваши данные: {meals} приёмов, {weights} взвешиваний. "
+        "CSV открывается в Excel, JSON-версия есть в Mini App. "
+        "Полное удаление: /delete_me."
+    ),
     "barcode_not_found": (
         "Продукт не найден по штрихкоду. Пришли фото или напиши название "
         "и вес."
@@ -229,6 +235,7 @@ EN = {
     "menu_advice": "Advice",
     "menu_profile": "Profile",
     "menu_tariff": "Tariff",
+    "menu_export": "Export",
     "menu_help": "Help",
     "photo_progress": "Analyzing the photo. Usually 5-10 seconds.",
     "photo_not_food": (
@@ -247,6 +254,11 @@ EN = {
     "reminders_off": "Reminders switched off.",
     "reminders_set": "I will remind at {time}.",
     "reminders_time_error": "Could not parse. Example: /reminders 13:30",
+    "export_caption": (
+        "Your data: {meals} meals, {weights} weigh-ins. "
+        "The CSV opens in Excel, a JSON version is in the Mini App. "
+        "Full deletion: /delete_me."
+    ),
     "barcode_not_found": (
         "Product not found by barcode. Send a photo or write the name "
         "and weight."

@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from calsnap.api.deps import repository_dependency
@@ -113,6 +113,40 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
     async def quota(user: AuthUser = Depends(auth),
                     repo: Repository = Depends(get_repo)) -> dict:
         return await repo.quota_payload(user.id)
+
+    @app.get("/api/export")
+    async def export(fmt: str = "json",
+                     user: AuthUser = Depends(auth),
+                     repo: Repository = Depends(get_repo)) -> Response:
+        """152-ФЗ ст. 20: субъект забирает свои данные из Mini App.
+
+        fmt=json - полный архив (профиль, приёмы с составом, вес);
+        fmt=csv - плоский дневник для Excel. Тот же доступ, что у
+        команды /export в боте, поэтому выгрузка не может разойтись
+        между каналами.
+        """
+        from calsnap.core.export import (
+            build_export_json,
+            build_meals_csv,
+            export_filename,
+        )
+
+        if fmt == "csv":
+            items = await repo.export_items(user.id)
+            # BOM: Excel на Windows иначе читает UTF-8 CSV как cp1252
+            content = "\ufeff" + build_meals_csv(items)
+            media = "text/csv; charset=utf-8"
+        elif fmt == "json":
+            content = build_export_json(
+                await repo.export_data(user.id, user.lang))
+            media = "application/json; charset=utf-8"
+        else:
+            raise HTTPException(status_code=400,
+                                detail="fmt must be json|csv")
+        return Response(
+            content=content, media_type=media,
+            headers={"Content-Disposition":
+                     f'attachment; filename="{export_filename(fmt)}"'})
 
     @app.get("/api/advice")
     async def advice(user: AuthUser = Depends(auth),
