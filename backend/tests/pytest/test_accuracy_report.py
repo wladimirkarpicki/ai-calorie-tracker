@@ -130,3 +130,25 @@ def test_run_report_aggregates_two_valid_fixtures(tmp_path):
     assert metrics["kcal_mae"] == 192.0
     assert metrics["kcal_bias"] == -192.0
     assert metrics["improvement_vs_baseline"] is not None
+
+
+def test_runner_module_starts_as_script_from_root(tmp_path):
+    """Регресс: рандер запущенный как скрипт должен сам находить корни.
+
+    При запуске python benchmark/accuracy_report.py sys.path[0] -
+    каталог скрипта, поэтому корень репозитория (пакет benchmark) и
+    backend/src (пакет calsnap) надо добавить самим.
+    """
+    import subprocess
+
+    out = tmp_path / "help.txt"
+    with out.open("w", encoding="utf-8") as stdout:
+        proc = subprocess.run(
+            [sys.executable,
+             str(REPO_ROOT / "benchmark" / "accuracy_report.py"), "--help"],
+            stdout=stdout, stderr=stdout, timeout=120,
+            cwd=str(REPO_ROOT))
+    assert proc.returncode == 0, out.read_text(
+        encoding="utf-8", errors="replace")[-400:]
+    # вывод argparse на консоли Windows может быть в cp1251: ищем байты
+    assert b"--lang" in out.read_bytes()

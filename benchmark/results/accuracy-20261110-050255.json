@@ -1,0 +1,160 @@
+{
+  "records": [
+    {
+      "file": "n5k_dish_1573060410.jpg",
+      "dish": "dish_1573060410",
+      "valid": false,
+      "kcal_true": 250.6,
+      "kcal_pred": null,
+      "method": null,
+      "macro_coverage": 0,
+      "latency": 0.42,
+      "fail_reason": "GoogleVisionError: google api failed: HTTP Error 400: Bad Request"
+    },
+    {
+      "file": "n5k_dish_1561739238.jpg",
+      "dish": "dish_1561739238",
+      "valid": false,
+      "kcal_true": 274.2,
+      "kcal_pred": null,
+      "method": null,
+      "macro_coverage": 0,
+      "latency": 0.34,
+      "fail_reason": "GoogleVisionError: google api failed: HTTP Error 400: Bad Request"
+    },
+    {
+      "file": "n5k_dish_1563206601.jpg",
+      "dish": "dish_1563206601",
+      "valid": false,
+      "kcal_true": 293.8,
+      "kcal_pred": null,
+      "method": null,
+      "macro_coverage": 0,
+      "latency": 0.39,
+      "fail_reason": "GoogleVisionError: google api failed: HTTP Error 400: Bad Request"
+    },
+    {
+      "file": "n5k_dish_1565032714.jpg",
+      "dish": "dish_1565032714",
+      "valid": false,
+      "kcal_true": 315.6,
+      "kcal_pred": null,
+      "method": null,
+      "macro_coverage": 0,
+      "latency": 0.4,
+      "fail_reason": "GoogleVisionError: google api failed: HTTP Error 400: Bad Request"
+    },
+    {
+      "file": "n5k_dish_1572031254.jpg",
+      "dish": "dish_1572031254",
+      "valid": false,
+      "kcal_true": 343.5,
+      "kcal_pred": null,
+      "method": null,
+      "macro_coverage": 0,
+      "latency": 0.4,
+      "fail_reason": "GoogleVisionError: google api failed: HTTP Error 400: Bad Request"
+    },
+    {
+      "file": "n5k_dish_1572540238.jpg",
+      "dish": "dish_1572540238",
+      "valid": false,
+      "kcal_true": 365.2,
+      "kcal_pred": null,
+      "method": null,
+      "macro_coverage": 0,
+      "latency": 0.34,
+      "fail_reason": "GoogleVisionError: google api failed: HTTP Error 400: Bad Request"
+    },
+    {
+      "file": "n5k_dish_1565640868.jpg",
+      "dish": "dish_1565640868",
+      "valid": false,
+      "kcal_true": 396.0,
+      "kcal_pred": null,
+      "method": null,
+      "macro_coverage": 0,
+      "latency": 0.41,
+      "fail_reason": "GoogleVisionError: google api failed: HTTP Error 400: Bad Request"
+    },
+    {
+      "file": "n5k_dish_1562947503.jpg",
+      "dish": "dish_1562947503",
+      "valid": false,
+      "kcal_true": 438.1,
+      "kcal_pred": null,
+      "method": null,
+      "macro_coverage": 0,
+      "latency": 0.39,
+      "fail_reason": "GoogleVisionError: google api failed: HTTP Error 400: Bad Request"
+    },
+    {
+      "file": "n5k_dish_1566931620.jpg",
+      "dish": "dish_1566931620",
+      "valid": false,
+      "kcal_true": 494.6,
+      "kcal_pred": null,
+      "method": null,
+      "macro_coverage": 0,
+      "latency": 0.35,
+      "fail_reason": "GoogleVisionError: google api failed: HTTP Error 400: Bad Request"
+    },
+    {
+      "file": "n5k_dish_1562686577.jpg",
+      "dish": "dish_1562686577",
+      "valid": false,
+      "kcal_true": 556.6,
+      "kcal_pred": null,
+      "method": null,
+      "macro_coverage": 0,
+      "latency": 0.4,
+      "fail_reason": "GoogleVisionError: google api failed: HTTP Error 400: Bad Request"
+    },
+    {
+      "file": "n5k_dish_1573762582.jpg",
+      "dish": "dish_1573762582",
+      "valid": false,
+      "kcal_true": 642.8,
+      "kcal_pred": null,
+      "method": null,
+      "macro_coverage": 0,
+      "latency": 0.34,
+      "fail_reason": "GoogleVisionError: google api failed: HTTP Error 400: Bad Request"
+    },
+    {
+      "file": "n5k_dish_1558637423.jpg",
+      "dish": "dish_1558637423",
+      "valid": false,
+      "kcal_true": 948.9,
+      "kcal_pred": null,
+      "method": null,
+      "macro_coverage": 0,
+      "latency": 0.34,
+      "fail_reason": "GoogleVisionError: google api failed: HTTP Error 400: Bad Request"
+    }
+  ],
+  "metrics": {
+    "fixtures": 12,
+    "valid": 0,
+    "valid_rate": 0.0,
+    "latency_p50": null,
+    "latency_p95": null,
+    "latency_mean": null,
+    "kcal_mae": null,
+    "kcal_median_abs": null,
+    "kcal_mape": null,
+    "kcal_bias": null,
+    "within_20pct": null,
+    "grams_mae": null,
+    "protein_mae": null,
+    "fat_mae": null,
+    "carbs_mae": null,
+    "macro_records": 0,
+    "baseline_median_kcal_mae": 0.0,
+    "improvement_vs_baseline": null
+  },
+  "model": "gemini-3.5-flash-lite",
+  "provider": "google",
+  "prompt_lang": "ru",
+  "fixtures_source": "C:\\Users\\Wladimir\\Documents\\deepseek-harness\\Projects\\telegram-calorie-bot\\benchmark\\fixtures\\manifest.jsonl"
+}
