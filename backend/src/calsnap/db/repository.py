@@ -40,6 +40,17 @@ class QuotaView:
     tariff: str
 
 
+@dataclass(frozen=True)
+class RecentMeal:
+    """Приём из истории для быстрого повтора (бот и Mini App)."""
+
+    meal_id: int
+    title: str
+    items_count: int
+    kcal_mid: int
+    day: str
+
+
 class Repository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -255,6 +266,98 @@ class Repository:
             "carbs_g": float(meal.carbs_g or 0),
             "alcohol_g": float(meal.alcohol_g or 0),
         }
+
+    # ---------- повтор приёма ----------
+
+    async def recent_meals(self, user_id: int,
+                           limit: int = 5) -> list[RecentMeal]:
+        """Последние приёмы пользователя для быстрого повтора.
+
+        Повтор еды - самый частый случай дневника, и тратить на него
+        распознавание (квоту провайдеров и время) незачем: выбираем
+        приём из истории и копируем состав. Удалённые приёмы сюда не
+        попадают; чужие приёмы недоступны по конструкции (user_id в
+        WHERE). Форматирование кнопок - на стороне бота/BFF.
+        """
+        user = await self.get_or_create_user(user_id)
+        result = await self.session.execute(
+            select(Meal)
+            .options(selectinload(Meal.items))
+            .where(Meal.user_id == user.id, Meal.status != "deleted")
+            .order_by(Meal.eaten_at.desc())
+            .limit(limit)
+        )
+        recent: list[RecentMeal] = []
+        for meal in result.scalars().all():
+            names = [i.name_raw for i in meal.items if not i.hidden]
+            if not names:
+                names = [i.name_raw for i in meal.items]
+            title = names[0] if names else "-"
+            if len(names) > 1:
+                title = f"{title} +{len(names) - 1}"
+            kcal = meal.kcal_min or meal.kcal_max or 0
+            if meal.kcal_min is not None and meal.kcal_max is not None:
+                kcal = int((meal.kcal_min + meal.kcal_max) / 2)
+            day, _ = self._local_stamp(user, meal.eaten_at)
+            recent.append(RecentMeal(
+                meal_id=meal.id, title=title, items_count=len(names),
+                kcal_mid=kcal, day=day))
+        return recent
+
+    async def repeat_meal(self, user_id: int, meal_id: int) -> int:
+        """Копирует приём из истории в текущий момент (без LLM и фото).
+
+        Состав и КБЖУ переносятся как есть: оценка модели за этот
+        приём уже есть, новая не нужна. Фото не переносится: ссылка
+        живёт не дольше TTL, повтор не воскрешает её (privacy_note).
+        Статус "corrected": повтор - оценка, подтверждённая
+        пользователем. Чужой или удалённый приём не повторяется.
+        """
+        result = await self.session.execute(
+            select(Meal)
+            .options(selectinload(Meal.items))
+            .where(Meal.id == meal_id)
+        )
+        source = result.scalar_one_or_none()
+        if (source is None or source.user_id != user_id
+                or source.status == "deleted"):
+            raise DigestError("meal_missing", "meal not found")
+        now = datetime.now(UTC)
+        meal = Meal(
+            user_id=user_id,
+            eaten_at=now,
+            meal_type=source.meal_type,
+            source=source.source,
+            status="corrected",
+            kcal_min=source.kcal_min,
+            kcal_max=source.kcal_max,
+            protein_g=source.protein_g,
+            fat_g=source.fat_g,
+            carbs_g=source.carbs_g,
+            alcohol_g=source.alcohol_g,
+            confidence=source.confidence,
+            model=source.model,
+            created_at=now,
+        )
+        self.session.add(meal)
+        await self.session.flush()
+        for item in source.items:
+            self.session.add(MealItem(
+                meal_id=meal.id,
+                name_raw=item.name_raw,
+                name_matched=item.name_matched,
+                grams=item.grams,
+                kcal_min=item.kcal_min,
+                kcal_max=item.kcal_max,
+                protein_g=item.protein_g,
+                fat_g=item.fat_g,
+                carbs_g=item.carbs_g,
+                confidence=item.confidence,
+                hidden=item.hidden,
+                correction_note=item.correction_note,
+            ))
+        await self._refresh_rollup(user_id)
+        return meal.id
 
     # ---------- сводки ----------
 

@@ -253,6 +253,56 @@ async def test_export_sends_csv_document(stack):
     assert "рис" in text
 
 
+@pytest.mark.asyncio
+async def test_repeat_offers_history_and_records(stack):
+    """/repeat: кнопки истории, выбор переносит приём в сегодня.
+
+    Повтор - сценарий без LLM и без фото: проверяем, что диалог
+    показывает историю кнопками и запись увеличивает дневной итог.
+    """
+    dp, _, repo_factory = stack
+    digest = parse_digest({
+        "dish": "Плов", "total_grams": 320, "confidence": 0.7,
+        "items": [{"name": "рис", "grams": 180, "confidence": 0.8}],
+        "range_pct": 15,
+    })
+    async with repo_factory() as repo:
+        meal_id = await repo.save_meal_from_digest(USER_ID, digest, "test:free")
+        await repo.session.commit()
+        before = (await repo.today_payload(USER_ID, "ru"))["eaten"]
+    bot = StubBot()
+    await dp.feed_update(bot, Update(update_id=8,
+                                     message=make_message(text="Повтор")))
+    offered = [c for c in bot.calls
+               if type(c).__name__ == "SendMessage"
+               and getattr(c.reply_markup, "inline_keyboard", None)]
+    assert offered, "история должна прийти кнопками"
+    buttons = [b for row in offered[-1].reply_markup.inline_keyboard
+               for b in row]
+    assert buttons[0].callback_data == f"repeat:{meal_id}"
+    assert "ккал" in buttons[0].text
+
+    await dp.feed_update(bot, Update(update_id=9, callback_query=(
+        CallbackQuery.model_construct(
+            id="1", from_user=User(id=USER_ID, is_bot=False,
+                                   first_name="T"),
+            chat_instance="1", data=f"repeat:{meal_id}",
+            message=make_message(text="card")))))
+    async with repo_factory() as repo:
+        after = (await repo.today_payload(USER_ID, "ru"))["eaten"]
+    assert after > before
+    assert any("Съедено" in text for text in bot.last_texts())
+
+
+@pytest.mark.asyncio
+async def test_repeat_empty_history_hint(stack):
+    dp, _, _ = stack
+    bot = StubBot()
+    await dp.feed_update(bot, Update(update_id=10,
+                                     message=make_message(text="/repeat")))
+    assert any("нечего повторять" in text for text in bot.last_texts())
+
+
 def _document_payload(method) -> bytes:
     """Байты файла из SendDocument: BufferedInputFile лежит в document."""
     document = method.document

@@ -12,10 +12,18 @@ from aiogram import F, Router
 from aiogram.enums import ChatAction
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, KeyboardButton, Message, ReplyKeyboardMarkup
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    KeyboardButton,
+    Message,
+    ReplyKeyboardMarkup,
+)
 
 from calsnap.bot import i18n
 from calsnap.bot.config import Settings
+from calsnap.core.digest import DigestError
 from calsnap.core.limits import is_exhausted
 
 logger = logging.getLogger(__name__)
@@ -33,7 +41,8 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
              KeyboardButton(text=i18n.t(lang, "menu_weight"))],
             [KeyboardButton(text=i18n.t(lang, "menu_profile")),
              KeyboardButton(text=i18n.t(lang, "menu_tariff"))],
-            [KeyboardButton(text=i18n.t(lang, "menu_export"))],
+            [KeyboardButton(text=i18n.t(lang, "menu_export")),
+             KeyboardButton(text=i18n.t(lang, "menu_repeat"))],
         ],
         resize_keyboard=True,
     )
@@ -69,6 +78,13 @@ def i18n_texts(keys) -> set[str]:
             if key in catalog:
                 texts.add(catalog[key])
     return texts
+
+
+def _repeat_button_text(lang: str, item) -> str:
+    """Кнопка повтора: название, калории, локальная дата приёма."""
+    kcal_word = "ккал" if i18n.normalize(lang) == "ru" else "kcal"
+    title = item.title if len(item.title) <= 40 else item.title[:39] + "..."
+    return f"{title}, {item.kcal_mid} {kcal_word} ({item.day})"
 
 
 def privacy_text(settings: Settings, lang: str) -> str:
@@ -143,6 +159,62 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
         await message.answer_document(document, caption=i18n.fmt(
             lang, "export_caption", meals=summary["meals"],
             weights=summary["weights"]))
+
+    @router.message(Command("repeat"))
+    @router.message(F.text.in_(i18n_texts(("menu_repeat",))))
+    async def cmd_repeat(message: Message) -> None:
+        """Повтор приёма из истории: без фото, без LLM, без очереди.
+
+        Повтор еды - самый частый случай дневника. Показываем
+        последние приёмы кнопками; выбор копирует состав и КБЖУ
+        в текущий момент (photo и model оценка не переносятся).
+        """
+        user_id = message.from_user.id
+        async with repo_factory() as repo:
+            lang = await repo.lang_of(user_id)
+            recent = await repo.recent_meals(user_id)
+        if not recent:
+            await message.answer(i18n.t(lang, "repeat_empty"))
+            return
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text=_repeat_button_text(lang, item),
+                                  callback_data=f"repeat:{item.meal_id}")]
+            for item in recent
+        ])
+        await message.answer(i18n.t(lang, "repeat_choose"),
+                             reply_markup=keyboard)
+
+    @router.callback_query(F.data.startswith("repeat:"))
+    async def repeat_record(call: CallbackQuery) -> None:
+        user_id = call.from_user.id
+        async with repo_factory() as repo:
+            lang = await repo.lang_of(user_id)
+        try:
+            meal_id = int(call.data.split(":", 1)[1])
+        except ValueError:
+            await call.answer(i18n.t(lang, "repeat_not_found"),
+                              show_alert=True)
+            return
+        async with repo_factory() as repo:
+            lang = await repo.lang_of(user_id)
+            quota = await repo.quota_of(user_id)
+            if is_exhausted(quota):
+                await call.answer(
+                    i18n.fmt(lang, "limit_reached",
+                             limit=settings.free_daily_limit),
+                    show_alert=True)
+                return
+            try:
+                await repo.repeat_meal(user_id, meal_id)
+            except DigestError:
+                await call.answer(i18n.t(lang, "repeat_not_found"),
+                                  show_alert=True)
+                return
+            await repo.session.commit()
+            text = await repo.render_today(user_id, lang)
+        await call.answer()
+        await call.message.edit_reply_markup(None)
+        await call.message.answer(text)
 
     @router.message(F.photo)
     async def handle_photo(message: Message, state: FSMContext) -> None:

@@ -318,6 +318,51 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         return {"meal_id": meal_id, "name": product.name,
                 "grams": grams, "source": product.source}
 
+    @app.get("/api/meals/recent")
+    async def meals_recent(limit: int = 5,
+                           user: AuthUser = Depends(auth),
+                           repo: Repository = Depends(get_repo)) -> dict:
+        """Последние приёмы для повтора: тот же источник, что у бота.
+
+        Mini App не строит свою историю: список приходит из
+        repo.recent_meals, поэтому бот и приложение не разойдутся.
+        """
+        if not 1 <= limit <= 20:
+            raise HTTPException(status_code=400,
+                                detail="limit must be 1..20") from None
+        from dataclasses import asdict
+
+        meals = await repo.recent_meals(user.id, limit)
+        return {"meals": [asdict(m) for m in meals]}
+
+    @app.post("/api/meals/repeat")
+    async def meal_repeat(payload: dict,
+                          user: AuthUser = Depends(auth),
+                          repo: Repository = Depends(get_repo)) -> dict:
+        """Повтор приёма из истории: состав и КБЖУ копируются в сегодня.
+
+        Дневная квота проверяется как для любого приёма: лимит - это
+        число приёмов за день (см. consume_quota). Чужой или удалённый
+        приём даёт 404.
+        """
+        from calsnap.core.digest import DigestError
+
+        await _require_quota(repo, user.id)
+        meal_id = payload.get("meal_id")
+        try:
+            meal_id = int(meal_id)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400,
+                                detail="meal_id is required") from None
+        try:
+            new_id = await repo.repeat_meal(user.id, meal_id)
+        except DigestError:
+            raise HTTPException(status_code=404,
+                                detail="meal not found") from None
+        await repo.session.commit()
+        return {"meal_id": new_id,
+                "today": await repo.today_payload(user.id, user.lang)}
+
     @app.post("/webhook/cryptomus")
     async def cryptomus_webhook(request: Request,
                                 repo: Repository = Depends(get_repo)) -> dict:
