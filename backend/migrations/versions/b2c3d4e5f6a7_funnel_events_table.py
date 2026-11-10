@@ -21,7 +21,11 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     op.create_table(
         'events',
-        sa.Column('id', sa.BigInteger(), nullable=False),
+        # ВАЖНО: Integer, не BigInteger. На SQLite BigInteger не является
+        # rowid-алиасом, и INSERT падает с NOT NULL constraint failed:
+        # events.id (баг того же класса, что meals.id в round 5; поймал
+        # живой стенд, pytest его не видел - тесты строят схему из модели).
+        sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('user_id', sa.BigInteger(), nullable=False),
         sa.Column('name', sa.String(length=32), nullable=False),
         sa.Column('meta', sa.String(length=128), nullable=True),

@@ -167,7 +167,12 @@ async def main() -> int:
             yield Repository(session)
             await session.commit()
 
-    bot = Bot(token=settings.bot_token)
+    # Тикет-фёрст для стенда: пользовательский бот по умолчанию
+    # (BLK-7). Роль admin поднимает инфраструктурного (BOT_TOKEN)
+    # отдельным запуском с BOT_ROLE=admin.
+    from calsnap.bot_main import _bot_token_for_role
+
+    bot = Bot(token=_bot_token_for_role(settings))
     queue = LocalQueue(bot, settings, repo_factory, default_client())
 
     dp = build_dispatcher(settings, repo_factory, queue)

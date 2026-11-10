@@ -25,8 +25,27 @@ def main() -> int:
     idx = [r[1] for r in con.execute("PRAGMA index_list(events)")]
     print("events cols:", cols)
     print("events idx:", idx)
+    # INSERT-проба: ловит BigInteger-PK класс (не rowid на SQLite),
+    # который тесты на create_all не видят.
+    con.execute("PRAGMA foreign_keys=ON")
+    user_cols = [r[1] for r in con.execute("PRAGMA table_info(users)")]
+    if "id" not in user_cols:
+        print("FAIL: users table missing")
+        return 1
+    con.execute("insert into users (id, lang, tz, created_at, tariff, "
+                "reminders_enabled, reminder_time, is_blocked) "
+                "values (999001, 'ru', 'UTC', '2026-01-01 00:00:00', "
+                "'free', 0, '12:00', 0)")
+    con.execute("insert into events (user_id, name, meta, ts) "
+                "values (999001, 'start', null, '2026-01-01 00:00:01')")
+    row = con.execute("select id, user_id, name from events").fetchone()
+    print("events insert probe ->", row)
+    con.execute("delete from events")
+    con.execute("delete from users where id = 999001")
+    con.commit()
+    con.close()
     ok = (cols == ["id", "user_id", "name", "meta", "ts"]
-          and "ix_events_user_name" in idx)
+          and "ix_events_user_name" in idx and row is not None)
     print("OK" if ok else "FAIL")
     return 0 if ok else 1
 
