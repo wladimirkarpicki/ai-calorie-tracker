@@ -17,6 +17,15 @@ def _bool(name: str, default: bool = False) -> bool:
 class Settings:
     bot_token: str
     openrouter_api_key: str
+    # 152-ФЗ не при чём, это разделение ролей (BLK-7, docs/21):
+    # USER_BOT_TOKEN - пользовательский бот и Mini App (initData подписывает
+    # он же). На дев-стенде один бот: фолбэк на BOT_TOKEN.
+    user_bot_token: str = ""
+    # ADMIN_BOT_TOKEN - необязательный инфраструктурный бот; если задан,
+    # админ-команды живут в отдельном процессе (bot_role=admin).
+    admin_bot_token: str = ""
+    # user | admin: роль процесса бота (деплой из compose).
+    bot_role: str = "user"
     google_ai_studio_key: str = ""
     vision_provider: str = "google"
     google_vision_model: str = "gemini-3.5-flash-lite"
@@ -52,6 +61,9 @@ def load_settings() -> Settings:
         raise RuntimeError("OPENROUTER_API_KEY is required")
     return Settings(
         bot_token=token,
+        user_bot_token=os.getenv("USER_BOT_TOKEN") or token,
+        admin_bot_token=os.getenv("ADMIN_BOT_TOKEN", ""),
+        bot_role=os.getenv("BOT_ROLE", "user"),
         openrouter_api_key=api_key,
         google_ai_studio_key=os.getenv("GOOGLE_AI_STUDIO_KEY", ""),
         nvidia_api_key=os.getenv("NVIDIA_API_KEY", ""),

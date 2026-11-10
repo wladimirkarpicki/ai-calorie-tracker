@@ -58,7 +58,11 @@ def require_user(x_telegram_init_data: str = Header(default=""),
     if not x_telegram_init_data:
         raise HTTPException(status_code=401, detail="init data missing")
     try:
-        data = check_webapp_signature(settings.bot_token, x_telegram_init_data)
+        # initData Mini App подписывает ПОЛЬЗОВАТЕЛЬСКИЙ бот (BLK-7):
+        # верифицируем по user_bot_token, а не по инфраструктурному.
+        data = check_webapp_signature(settings.user_bot_token
+                                      or settings.bot_token,
+                                      x_telegram_init_data)
         user = data.get("user")
         return AuthUser(id=int(user["id"]),
                         lang=user.get("language_code", "ru"))

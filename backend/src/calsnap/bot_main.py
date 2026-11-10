@@ -23,14 +23,35 @@ from calsnap.vision.http import default_client
 
 def build_dispatcher(settings, repo_factory, queue) -> Dispatcher:
     dp = Dispatcher()
+    if settings.bot_role == "admin":
+        # Инфраструктурный процесс: только админ-команды (docs/21).
+        # Раньше build_admin_router был мёртвым кодом: определен, но не
+        # смонтирован ни в один диспетчер - /health и /stats не работали.
+        from calsnap.bot.admin_handlers import build_admin_router
+
+        dp.include_router(build_admin_router(settings, repo_factory))
+        return dp
+    # Пользовательский процесс: админ-команды едут на том же боте, если
+    # ADMIN_BOT_TOKEN не задан (гость по ADMIN_IDS), иначе - отдельный
+    # процесс с bot_role=admin.
     dp.include_router(build_router(settings, queue, repo_factory))
+    if not settings.admin_bot_token:
+        from calsnap.bot.admin_handlers import build_admin_router
+
+        dp.include_router(build_admin_router(settings, repo_factory))
     return dp
+
+
+def _bot_token_for_role(settings) -> str:
+    if settings.bot_role == "admin" and settings.admin_bot_token:
+        return settings.admin_bot_token
+    return settings.user_bot_token or settings.bot_token
 
 
 async def main() -> None:
     logging.basicConfig(level=logging.INFO)
     settings = load_settings()
-    bot = Bot(token=settings.bot_token)
+    bot = Bot(token=_bot_token_for_role(settings))
     redis = await create_pool(RedisSettings.from_url(settings.redis_url))
     engine = make_engine(settings.database_url)
     await init_db(engine)
