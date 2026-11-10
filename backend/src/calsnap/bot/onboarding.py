@@ -122,6 +122,7 @@ def build_onboarding_router(settings, repo_factory) -> Router:
         async with repo_factory() as repo:
             await repo.get_or_create_user(message.from_user.id, lang)
             repo.remember_lang(message.from_user.id, lang)
+            await repo.log_event(message.from_user.id, "start")
             await repo.session.commit()
         await message.answer(
             i18n.t(lang, "onboarding_goal"),
@@ -239,6 +240,8 @@ def build_onboarding_router(settings, repo_factory) -> Router:
             await repo.session.flush()
             await repo.session.commit()
             repo.remember_lang(message.from_user.id, lang)
+            await repo.log_event(message.from_user.id, "onboarding_complete")
+            await repo.session.commit()
 
         await state.clear()
         await message.answer(i18n.fmt(lang, "onboarding_done", kcal=norm,

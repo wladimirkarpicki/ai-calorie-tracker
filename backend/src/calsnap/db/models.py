@@ -123,6 +123,20 @@ class Weight(Base):
     measured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class Event(Base):
+    """События воронки (issue #11, docs/24): start, onboarding_complete,
+    first_meal, paid. Спор бот vs приложение решается этими цифрами."""
+
+    __tablename__ = "events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id",
+                                                    ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(32))
+    meta: Mapped[str | None] = mapped_column(String(128))
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class FoodRef(Base):
     __tablename__ = "food_ref"
 

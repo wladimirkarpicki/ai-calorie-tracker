@@ -156,6 +156,8 @@ class Repository:
         from calsnap.bot.format import digest_energy
 
         user = await self.get_or_create_user(user_id)
+        # воронка (issue #11): приём, которым у пользователя всё началось
+        first_meal = await self._is_first_meal_ever(user_id)
         # КБЖУ компонентов: пока берём оценку из ответа (база подключается
         # на неделе 2, docs/08).
         # КБЖУ: берём макросы из ответа модели, если она их дала,
@@ -202,8 +204,19 @@ class Repository:
                 hidden=item.hidden,
                 confidence=item.confidence,
             ))
+        if first_meal:
+            await self.log_event(user_id, "first_meal")
         await self._refresh_rollup(user.id)
         return meal.id
+
+    async def _is_first_meal_ever(self, user_id: int) -> bool:
+        result = await self.session.execute(
+            select(func.count(Meal.id)).where(
+                Meal.user_id == user_id,
+                Meal.status != "deleted",
+            )
+        )
+        return int(result.scalar() or 0) == 0
 
     async def confirm_last_meal(self, user_id: int) -> None:
         meal = await self._last_meal(user_id)
@@ -468,6 +481,54 @@ class Repository:
                 .values(photo_file_id=None, photo_expires_at=None)
             )
         return result.rowcount or 0
+
+    # ---------- воронка (issue #11, docs/24) ----------
+
+    async def log_event(self, user_id: int, name: str,
+                        meta: str | None = None) -> None:
+        """Событие воронки: start, onboarding_complete, first_meal, paid."""
+        from calsnap.db.models import Event
+
+        self.session.add(Event(user_id=user_id, name=name, meta=meta,
+                               ts=datetime.now(UTC)))
+        await self.session.flush()
+
+    async def funnel_summary(self, days: int = 30) -> dict:
+        """Цифры воронки по distinguishable-пользователям.
+
+        d1/d7 - возврат: любые события пользователя спустя 24ч/7 суток
+        после его первого события (start == первое событие у всех).
+        """
+        from datetime import timedelta
+
+        from calsnap.db.models import Event, User
+
+        since = datetime.now(UTC) - timedelta(days=days)
+        rows = (await self.session.execute(
+            select(Event.user_id, Event.name, Event.ts)
+            .where(Event.ts >= since))).all()
+        starts: dict[int, list[datetime]] = {}
+        counts: dict[str, set[int]] = {}
+        for user_id, name, ts in rows:
+            counts.setdefault(name, set()).add(user_id)
+            if name == "start":
+                starts.setdefault(user_id, []).append(ts)
+        d1 = {u for u, tss in starts.items()
+              if any(t >= min(tss) + timedelta(days=1) for t in tss)}
+        d7 = {u for u, tss in starts.items()
+              if any(t >= min(tss) + timedelta(days=7) for t in tss)}
+        users = int((await self.session.execute(
+            select(func.count(User.id)))).scalar() or 0)
+        return {
+            "days": days,
+            "users": users,
+            "started": len(counts.get("start", ())),
+            "onboarded": len(counts.get("onboarding_complete", ())),
+            "first_meal": len(counts.get("first_meal", ())),
+            "paid": len(counts.get("paid", ())),
+            "d1_returned": len(d1),
+            "d7_returned": len(d7),
+        }
 
     async def set_reminder(self, user_id: int, enabled: bool,
                           hhmm: str = "12:00") -> None:

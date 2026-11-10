@@ -49,7 +49,13 @@ def build_admin_router(settings, repo_factory) -> Router:
             users = await repo._count_users()
             pro = await repo._pro_users_count()
             meals_today = await repo._meals_today_count()
+            funnel = await repo.funnel_summary()
         await message.answer(
-            f"Пользователей: {users}\nPro: {pro}\nПриёмов сегодня: {meals_today}")
+            f"Пользователей: {users}\nPro: {pro}\nПриёмов сегодня: {meals_today}\n"
+            f"Воронка ({funnel['days']}д): start {funnel['started']} | "
+            f"онбординг {funnel['onboarded']} | первый приём {funnel['first_meal']} | "
+            f"платный {funnel['paid']} | вернулись D1 {funnel['d1_returned']} / "
+            f"D7 {funnel['d7_returned']}"
+        )
 
     return router

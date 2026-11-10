@@ -157,6 +157,7 @@ class PaymentService:
         # Core-UPDATE не трогает ORM-объект в identity map: обновляем
         # представление, чтобы вызывающий код видел charge и paid_at.
         await self.repo.session.refresh(payment)
+        await self.repo.log_event(payment.user_id, "paid", meta=payment.sku)
         await self._grant_pro(payment.user_id, payment.sku)
         await self.repo.session.flush()
         return "paid"
