@@ -275,6 +275,7 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
             text = await repo.render_today(message.from_user.id, lang)
         await message.answer(text, reply_markup=main_keyboard(lang))
 
+    @router.message(Command("week"))
     @router.message(F.text.in_(i18n_texts(("menu_week",))))
     async def cmd_week_btn(message: Message) -> None:
         async with repo_factory() as repo:
@@ -285,9 +286,19 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
              f"{payload['norm_kcal']}" if lang == "ru" else
              f"Average {int(payload['avg_kcal'])} kcal/day vs norm "
              f"{payload['norm_kcal']}"),
-            (f"Дней с записями: {payload['days_full']}/{payload['days_total']}"
+            (f"Дней с записями: {payload['days_full']}/{payload['days_total']}, "
+             f"в цели: {payload['days_in_goal']}"
              if lang == "ru" else
-             f"Logged days: {payload['days_full']}/{payload['days_total']}"),
+             f"Logged days: {payload['days_full']}/{payload['days_total']}, "
+             f"in goal: {payload['days_in_goal']}"),
+            (f"Белок: {payload['avg_protein_g']:g} г в среднем при цели "
+             f"{payload['protein_goal_g']:g} г"
+             if lang == "ru" else
+             f"Protein: {payload['avg_protein_g']:g} g a day vs goal "
+             f"{payload['protein_goal_g']:g} g"),
+            (f"Лучшая серия: {payload['best_streak']} дн."
+             if lang == "ru" else
+             f"Best streak: {payload['best_streak']} days"),
         ]
         for task in payload["tasks"]:
             lines.append(f"- {task['text']}")

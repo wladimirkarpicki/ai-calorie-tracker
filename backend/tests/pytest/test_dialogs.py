@@ -303,6 +303,28 @@ async def test_repeat_empty_history_hint(stack):
     assert any("нечего повторять" in text for text in bot.last_texts())
 
 
+@pytest.mark.asyncio
+async def test_week_command_shows_full_report(stack):
+    """/week: сводный недельный отчёт диетолога (не только средние)."""
+    dp, _, repo_factory = stack
+    digest = parse_digest({
+        "dish": "Плов", "total_grams": 320, "confidence": 0.7,
+        "items": [{"name": "рис", "grams": 180, "confidence": 0.8}],
+        "range_pct": 15,
+    })
+    async with repo_factory() as repo:
+        await repo.save_meal_from_digest(USER_ID, digest, "test:week")
+        await repo.session.commit()
+    bot = StubBot()
+    await dp.feed_update(bot, Update(update_id=11,
+                                      message=make_message(text="/week")))
+    report = " ".join(bot.last_texts())
+    assert "1/7" in report            # один день с записями из семи
+    assert "Белок" in report
+    assert "серия" in report.lower()  # лучшая серия дней
+    assert "- " in report             # задачи на неделю
+
+
 def _document_payload(method) -> bytes:
     """Байты файла из SendDocument: BufferedInputFile лежит в document."""
     document = method.document
