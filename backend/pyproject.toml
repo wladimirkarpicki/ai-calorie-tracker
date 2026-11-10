@@ -49,3 +49,5 @@ select = ["E", "F", "I", "UP", "B", "W"]
 # Бенчмарк живёт вне backend: тест добавляет корень репо в sys.path,
 # поэтому его импорты идут после кода (E402)
 "tests/pytest/test_accuracy.py" = ["E402"]
+"tests/pytest/test_accuracy_report.py" = ["E402"]
+"tests/pytest/test_build_fixtures.py" = ["E402"]

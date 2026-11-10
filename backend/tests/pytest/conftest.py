@@ -1,10 +1,11 @@
 """Общий conftest async-тестов.
 
-Один оверрайд, и только для песочницы: на Windows-сессиях DSH дочерний
-процесс не может создавать каталоги (os.mkdir -> WinError 5), поэтому
-штатный tmp_path падает на setup с PermissionError. Переменная
-CALSNAP_SANDBOX_TMP_DIR указывает на существующий каталог (его создаёт
-инструмент, не python), и tmp_path возвращает его. Без переменной
+Один оверрайд, и только для песочницы: на Windows-сессиях DSH штатный
+tmp_path_factory смотрит в системный temp, куда дочернему процессу
+запрещено писать (os.mkdir -> WinError 5), и 10 тестов падали на
+setup. Переменная CALSNAP_SANDBOX_TMP_DIR указывает на корень внутри
+проекта (само существование корня обеспечивает инструмент, не python;
+per-test каталог фикстура создаёт и чистит сама). Без переменной
 поведение ровно как у встроенной фикстуры pytest: уникальный каталог
 на тест. CI и обычные прогоны переменную не задают.
 """
@@ -31,14 +32,15 @@ def tmp_path(tmp_path_factory, request):
     override = os.getenv("CALSNAP_SANDBOX_TMP_DIR")
     if override:
         per_test = Path(override) / _slug(request.node.nodeid)
-        if per_test.is_dir():
-            # Каталог создаётся инструменте и переживает прогон: чистим
-            # содержимое, иначе состояние прошлого запуска утекает в тест
-            # (изоляция tmp_path восстановлена на уровне файлов).
-            for entry in per_test.iterdir():
-                if entry.is_dir():
-                    shutil.rmtree(entry, ignore_errors=True)
-                else:
-                    entry.unlink(missing_ok=True)
-            return per_test
+        # Каталог создаём сами: в песочнице корень оверрайда лежит внутри
+        # проекта (туда дочерний процесс писать может), а встроенный
+        # tmp_path_factory смотрит в системный temp, который запрещён.
+        per_test.mkdir(parents=True, exist_ok=True)
+        # Изоляция tmp_path: содержимое прошлого запуска не течёт в тест.
+        for entry in per_test.iterdir():
+            if entry.is_dir():
+                shutil.rmtree(entry, ignore_errors=True)
+            else:
+                entry.unlink(missing_ok=True)
+        return per_test
     return tmp_path_factory.mktemp(request.node.name)
