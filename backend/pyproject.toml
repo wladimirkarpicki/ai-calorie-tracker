@@ -46,3 +46,6 @@ select = ["E", "F", "I", "UP", "B", "W"]
 [tool.ruff.lint.per-file-ignores]
 # FastAPI паттерн: Depends() в defaults - единственный способ для DI
 "src/calsnap/api/*.py" = ["B008"]
+# Бенчмарк живёт вне backend: тест добавляет корень репо в sys.path,
+# поэтому его импорты идут после кода (E402)
+"tests/pytest/test_accuracy.py" = ["E402"]
