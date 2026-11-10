@@ -20,6 +20,7 @@ from calsnap.core.digest import Digest, DigestError
 from calsnap.core.export import ExportItem
 from calsnap.core.limits import FREE_DAILY_LIMIT, PRO_FAIR_USE_DAILY
 from calsnap.core.norm import Profile, daily_norm_kcal
+from calsnap.core.top import top_dishes
 from calsnap.core.weekly import DayFact, analyze_week, task_texts
 from calsnap.core.weights import WeightPoint
 from calsnap.db.models import (
@@ -488,13 +489,42 @@ class Repository:
             } for m in meals],
         }
 
+    @staticmethod
+    def _meal_item_rows(meal) -> list[dict]:
+        """Строки «топ-блюд» одного приёма: блюдо, граммы, ккал доли.
+
+        Ккал приёма делится между ингредиентами по граммам: доля
+        калоража блюда в периоде — измеряемая, а не на глаз.
+        Скрытые ингредиенты (как и в выгрузке 152-ФЗ) не идут.
+        """
+        grams_by_item = [float(i.grams or 0) for i in meal.items]
+        total = sum(grams_by_item)
+        if meal.kcal_min is None or meal.kcal_max is None:
+            mid = 0.0
+        else:
+            mid = (float(meal.kcal_min) + float(meal.kcal_max)) / 2
+        rows = []
+        for item, grams in zip(meal.items, grams_by_item, strict=True):
+            if item.hidden:
+                continue
+            kcal = mid * grams / total if total > 0 else 0.0
+            rows.append({
+                "dish": item.name_matched or item.name_raw,
+                "grams": grams,
+                "kcal": kcal,
+            })
+        return rows
+
     async def stats_payload(self, user_id: int, period: str, lang: str) -> dict:
         user = await self.get_or_create_user(user_id)
         days = {"day": 1, "week": 7, "month": 30}[period]
         bars = []
+        top_items: list[dict] = []
         for offset in range(days - 1, -1, -1):
             day = self._today(user) - timedelta(days=offset)
             meals = await self._day_meals(user, day)
+            for meal in meals:
+                top_items.extend(self._meal_item_rows(meal))
             kcal = int(round(float(sum(
                 (m.kcal_min + m.kcal_max) / 2 for m in meals))))
             bars.append({"day": day.isoformat(), "kcal": kcal})
@@ -507,6 +537,7 @@ class Repository:
             "streak": max_streak(bars, norm),
             "bars": bars,
             "norm_kcal": norm,
+            "top": top_dishes(top_items),
         }
 
     async def profile_payload(self, user_id: int, lang: str) -> dict:
