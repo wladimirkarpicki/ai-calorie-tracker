@@ -14,3 +14,4 @@ var/
 pytest-of-*/
 .venv/
 .calsnap-round.lock/
+tmp*/
