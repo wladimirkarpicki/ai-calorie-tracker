@@ -1,0 +1,23 @@
+# Line-ending policy: LF in the repo, no autocrlf surprises.
+# Before this file every commit on Windows printed "LF will be replaced
+# by CRLF" warnings; the repo blobs were already LF (core.autocrlf=true
+# on the dev machine). Making it explicit stops the noise and keeps
+# diffs clean across platforms.
+* text=auto eol=lf
+
+# Windows-native scripts keep CRLF in the working tree.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets: never touch.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.onnx binary
+*.oga binary
+*.ogg binary
