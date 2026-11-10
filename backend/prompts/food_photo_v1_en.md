@@ -15,6 +15,13 @@ Rules:
 
 Reply with JSON only, no surrounding text.
 
+Format bans:
+- do NOT use object-detection markup (box_2d, bbox, label, score,
+  bounding-box arrays) - that is not the format;
+- the response is always an OBJECT with dish, total_grams, items,
+  alcohol_grams, range_pct, portion_note;
+- do not wrap the response in ```json markdown blocks.
+
 [SCHEMA]
 {
   "dish": "string, dish name",

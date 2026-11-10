@@ -13,6 +13,13 @@
 
 Формат ответа: ТОЛЬКО JSON по схеме, без текста вокруг.
 
+Запреты формата:
+- НЕ используй object-detection разметку (box_2d, bbox, label, score,
+  массивы bounding boxes) - это не тот формат;
+- ответ всегда ОБЪЕКТ с полями dish, total_grams, items, alcohol_grams,
+  range_pct, portion_note;
+- не оборачивай ответ в markdown-блоки ```json.
+
 [SCHEMA]
 {
   "dish": "строка, название блюда",

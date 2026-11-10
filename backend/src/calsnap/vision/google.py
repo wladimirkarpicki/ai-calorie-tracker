@@ -114,9 +114,14 @@ class GoogleVisionClient:
         content = "".join(p.get("text", "") for p in parts)
         json_text = _extract_json_text(content) if content else None
         if not json_text:
-            raise GoogleVisionError("no json in google response")
+            raise GoogleVisionError(
+                f"no json in google response: {content[:200]!r}")
         try:
             digest = parse_digest(json.loads(json_text))
         except DigestError as exc:
-            raise GoogleVisionError(f"invalid digest: {exc}") from exc
+            # Сырой ответ в ошибке: модель иногда уходит в object-detection
+            # (массив box_2d/label) или объект без items - без сырого
+            # фрагмента диагностика слепая (лог стенда 10.11.2026).
+            raise GoogleVisionError(
+                f"invalid digest: {exc}; raw: {content[:300]!r}") from exc
         return GoogleResult(digest=digest, model=self.model, latency=latency)
