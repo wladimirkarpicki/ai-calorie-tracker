@@ -260,9 +260,7 @@ async def analyze_voice(ctx, user_id: int, chat_id: int, message_id: int,
         digest = await parse_text_meal(
             text=transcription.text,
             lang=lang,
-            chain=settings.vision_chain,
-            client=ctx["http_client"],
-            api_key=settings.openrouter_api_key,
+            api_key=settings.google_ai_studio_key,
         )
     except Exception as exc:
         logger.warning("text parse failed for user %s: %s", user_id, exc)

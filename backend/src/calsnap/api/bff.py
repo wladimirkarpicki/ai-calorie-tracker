@@ -74,9 +74,6 @@ def require_user(x_telegram_init_data: str = Header(default=""),
 def create_app(settings, session_factory, norms=None) -> FastAPI:
     app = FastAPI(title="CalSnap Mini App BFF", version="0.1.0")
     get_repo = repository_dependency(session_factory)
-    from calsnap.vision.http import default_client
-
-    http_client = default_client()
 
     def auth(user: str = Header(default="",
                                 alias="X-Telegram-Init-Data")) -> AuthUser:
@@ -260,10 +257,9 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         text = str(payload.get("text", ""))
         try:
             digest = await parse_text_meal(
-                text=text, lang=user.lang,
-                chain=settings.vision_chain,
-                client=http_client,
-                api_key=settings.openrouter_api_key,
+                text=text,
+                lang=user.lang,
+                api_key=settings.google_ai_studio_key,
             )
         except Exception as exc:
             raise HTTPException(status_code=422,
@@ -281,10 +277,9 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         text = str(payload.get("text", ""))
         try:
             digest = await parse_text_meal(
-                text=text, lang=user.lang,
-                chain=settings.vision_chain,
-                client=http_client,
-                api_key=settings.openrouter_api_key,
+                text=text,
+                lang=user.lang,
+                api_key=settings.google_ai_studio_key,
             )
         except Exception as exc:
             raise HTTPException(status_code=422,

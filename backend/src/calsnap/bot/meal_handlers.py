@@ -142,12 +142,10 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
                 reply_markup=paywall_keyboard(lang))
             return
         try:
-            digest = parse_text_meal(
+            digest = await parse_text_meal(
                 text=message.text,
                 lang=lang,
-                chain=settings.vision_chain,
-                client=http_client,
-                api_key=settings.openrouter_api_key,
+                api_key=settings.google_ai_studio_key,
             )
         except Exception:
             await message.answer(i18n.t(lang, "text_parse_error"))

@@ -278,7 +278,7 @@ async def test_voice_journey(stack):
         return tr.Transcription(text="плов 300 г", engine="gigaam",
                                 language="ru", duration_sec=12.0)
 
-    async def fake_parse(text, lang, chain, client, api_key):
+    async def fake_parse(text, lang, **kwargs):
         return parse_digest(STUB_DIGEST)
 
     orig_t = tr.RouterTranscriber.transcribe

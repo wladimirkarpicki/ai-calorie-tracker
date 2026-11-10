@@ -1,4 +1,9 @@
-"""Тесты текстового разбора еды (цепочка с заглушённым клиентом)."""
+"""Тесты текстового разбора еды (Google-клиент с фейковым http_post).
+
+10.11.2026: текстовый путь жил на OpenRouter-цепочке и падал на 401 -
+"Could not parse the text" (фото-путь был переведён на Google, текстовый
+забыли). Теперь тот же Google-клиент и порядок моделей, что у фото.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +13,7 @@ import pytest
 
 from calsnap.core.digest import DigestError
 from calsnap.vision.chain import MVP_FREE_CHAIN, VisionUnavailableError
-from calsnap.vision.text import parse_text_meal
+from calsnap.vision.text import TEXT_SYSTEM_EN, TEXT_SYSTEM_RU, parse_text_meal
 
 GOOD_JSON = {
     "dish": "плов и салат",
@@ -24,60 +29,73 @@ GOOD_JSON = {
 }
 
 
-class FakeResponse:
-    def __init__(self, status=200, body=None):
-        self.status = status
-        self._body = body or {}
-
-    def json(self):
-        return self._body
+def google_response(text: str) -> dict:
+    return {"candidates": [{"content": {"parts": [{"text": text}]}}]}
 
 
-class FakeClient:
-    def __init__(self, responses):
-        self.responses = list(responses)
-        self.calls = []
+def make_post(responses):
+    calls = []
 
-    def post(self, url, headers, payload, timeout):
-        self.calls.append(payload["messages"][1]["content"])
-        return self.responses.pop(0)
+    def _post(url, payload, timeout):
+        calls.append({"url": url, "payload": payload})
+        return responses.pop(0) if responses else google_response("")
 
-
-def text_response(text):
-    return FakeResponse(200, {"choices": [{"message": {"content": text}}]})
+    _post.calls = calls
+    return _post
 
 
-def test_text_parse_ok():
-    client = FakeClient([text_response(json.dumps(GOOD_JSON,
-                                                  ensure_ascii=False))])
-    digest = parse_text_meal("вчера съел плов и салат", "ru",
-                             client=client, api_key="k")
+async def test_text_parse_ok():
+    post = make_post([google_response(json.dumps(GOOD_JSON,
+                                                 ensure_ascii=False))])
+    digest = await parse_text_meal("вчера съел плов и салат", "ru",
+                                   http_post=post, api_key="k")
     assert digest.dish == "плов и салат"
     assert len(digest.items) == 2
-    # текст ушёл в модель как user-сообщение
-    assert "плов" in client.calls[0]
+    # текст ушёл в модель как user-сообщение; системный промпт RU
+    payload = post.calls[0]["payload"]
+    assert "плов" in payload["contents"][0]["parts"][0]["text"]
+    assert payload["system_instruction"]["parts"][0]["text"] == TEXT_SYSTEM_RU
 
 
-def test_text_empty_rejected():
+async def test_text_empty_rejected():
     with pytest.raises(DigestError):
-        parse_text_meal("   ", "ru", client=FakeClient([]), api_key="k")
+        await parse_text_meal("   ", "ru", http_post=make_post([]),
+                              api_key="k")
 
 
-def test_text_chain_fallback():
-    """Одна модель в цепочке: ответ без JSON -> ошибка без падения."""
-
-    client = FakeClient([
-        text_response("not a json"),
-    ])
-    try:
-        parse_text_meal("омлет", "ru",
-                        chain=(MVP_FREE_CHAIN[0],), client=client, api_key="k")
-        raise AssertionError("expected VisionUnavailableError")
-    except VisionUnavailableError:
-        pass
+async def test_text_english_system():
+    post = make_post([google_response(json.dumps(GOOD_JSON))])
+    digest = await parse_text_meal("I ate pilaf and salad", "en",
+                                   http_post=post, api_key="k")
+    assert digest.dish == "плов и салат"
+    assert post.calls[0]["payload"]["system_instruction"]["parts"][0]["text"] == TEXT_SYSTEM_EN
 
 
-def test_text_english_system():
-    client = FakeClient([text_response(json.dumps(GOOD_JSON))])
-    parse_text_meal("I ate pilaf and salad", "en", client=client, api_key="k")
-    assert len(client.calls) == 1
+async def test_text_no_json_raises_unavailable():
+    post = make_post([google_response("not a json"),
+                      google_response("not a json"),
+                      google_response("not a json"),
+                      google_response("not a json")])
+    with pytest.raises(VisionUnavailableError):
+        await parse_text_meal("омлет", "ru",
+                              models=(("gemini-3.5-flash-lite", 2),
+                                      ("gemini-3.8-flash", 2)),
+                              http_post=post, api_key="k")
+    assert len(post.calls) == 4          # вся цепочка отработала
+
+
+async def test_text_first_model_wins():
+    post = make_post([google_response("not a json"),
+                      google_response(json.dumps(GOOD_JSON))])
+    digest = await parse_text_meal("плов", "ru",
+                                   models=(("gemini-3.5-flash-lite", 2),),
+                                   http_post=post, api_key="k")
+    assert digest.dish == "плов и салат"   # вторая попытка удалась
+    assert len(post.calls) == 2
+
+
+def test_default_models_match_worker_chain():
+    from calsnap.vision.text import DEFAULT_MODELS
+
+    assert DEFAULT_MODELS[0] == ("gemini-3.5-flash-lite", 4)
+    assert MVP_FREE_CHAIN  # старый контур остался импортируемым

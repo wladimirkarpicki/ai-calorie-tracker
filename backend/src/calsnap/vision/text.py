@@ -1,23 +1,25 @@
 """Разбор текстового описания еды ("вчера съел плов и салат") в дигест.
 
-Используем ту же цепочку vision-моделей, но с текстовым промптом:
-модель возвращает тот же JSON-дигест (docs/07), состав компонентов
-она оценивает по описанию. Результат проходит ту же валидацию.
+Историческая ошибка (найдена 10.11.2026 на живом стенде): текстовый путь
+ходил в OpenRouter-цепочку со старым ключом и падал на 401 - "Could not
+parse the text". После миграции vision на Google фото-путь был переведен,
+а текстовый забыли. Теперь используется тот же Google-клиент и тот же
+порядок моделей с ретраями, что и фото (worker._analyze_with_fallback).
 """
 
 from __future__ import annotations
 
-from calsnap.core.digest import Digest, DigestError, parse_digest
-from calsnap.vision.chain import MVP_FREE_CHAIN, HttpClient
+from calsnap.core.digest import Digest, DigestError
+from calsnap.vision.chain import VisionUnavailableError
 
 TEXT_SYSTEM_RU = (
     "Ты нутрициолог-аналитик. Пользователь описывает еду текстом. "
     "Оцени состав блюд и типичные веса порций. Не выдумывай блюда, "
     "которых нет в тексте. Скрытые калории (масло, соусы, алкоголь) "
     "отдельными компонентами. Алкоголь в поле alcohol_grams. "
-    "Отвечай ТОЛЬКО JSON по схеме: dish, total_grams, confidence, "
-    "items[{{name, grams, confidence, hidden}}], alcohol_grams, "
-    "range_pct, portion_note."
+    "Отвечай ТОЛЬКО JSON-объектом по схеме: dish, total_grams, "
+    "confidence, items, alcohol_grams, range_pct, portion_note. "
+    "Без markdown-обёрток и без object-detection разметки."
 )
 
 TEXT_SYSTEM_EN = (
@@ -25,65 +27,53 @@ TEXT_SYSTEM_EN = (
     "text. Estimate the composition and typical portion weights. Do not "
     "invent dishes not present in the text. Hidden calories (oil, "
     "sauces, alcohol) as separate components. Alcohol goes to "
-    "alcohol_grams. Reply with JSON only, same schema: dish, "
+    "alcohol_grams. Reply with a JSON OBJECT only, same schema: dish, "
     "total_grams, confidence, items, alcohol_grams, range_pct, "
-    "portion_note."
+    "portion_note. No markdown fences, no object-detection markup."
+)
+
+# Тот же порядок, что в worker._analyze_with_fallback: primary-модель
+# получает до 4 попыток с нарастающей паузой (free-тир периодически 503),
+# алиасы - по одной.
+DEFAULT_MODELS = (
+    ("gemini-3.5-flash-lite", 4),
+    ("gemini-flash-lite-latest", 1),
+    ("gemini-3.8-flash", 1),
 )
 
 
-def parse_text_meal(text: str, lang: str = "ru",
-                    chain: tuple[str, ...] = MVP_FREE_CHAIN,
-                    client: HttpClient | None = None,
-                    api_key: str = "") -> Digest:
-    """Разбор текста в дигест. Бросает DigestError/VisionUnavailableError."""
-    import json
+async def parse_text_meal(
+        text: str,
+        lang: str = "ru",
+        models: tuple[tuple[str, int], ...] | None = None,
+        http_post=None,
+        api_key: str = "") -> Digest:
+    """Разбор текста в дигест через Google AI Studio. Бросает
+    DigestError (пустой текст) или VisionUnavailableError (цепочка)."""
+    import asyncio
 
-    from calsnap.vision.chain import (
-        OPENROUTER_URL,
-        VisionUnavailableError,
-    )
+    from calsnap.vision.google import GoogleVisionClient, GoogleVisionError
 
     if not text or not text.strip():
         raise DigestError("text_empty", "text must be non-empty")
 
-    system = TEXT_SYSTEM_RU if lang != "en" else TEXT_SYSTEM_EN
-    attempts: list[str] = []
-    last_error = "empty"
-    for model in chain:
-        attempts.append(model)
-        payload = {
-            "model": model,
-            "max_tokens": 800,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": text.strip()[:1000]},
-            ],
-        }
-        response = client.post(
-            OPENROUTER_URL,
-            headers={"Authorization": f"Bearer {api_key}"},
-            payload=payload,
-            timeout=60.0,
-        )
-        if response.status >= 400:
-            last_error = f"http {response.status}"
-            continue
-        body = response.json()
-        choices = body.get("choices") or []
-        content = choices[0].get("message", {}).get("content") if choices else None
-        if not content:
-            last_error = "empty body"
-            continue
-        from calsnap.vision.chain import _extract_json_text
+    from calsnap.vision.google import load_key
 
-        json_text = _extract_json_text(str(content))
-        if json_text is None:
-            last_error = "no json in content"
-            continue
-        try:
-            digest = parse_digest(json.loads(json_text))
-            return digest
-        except DigestError as exc:
-            last_error = exc.code
-            continue
-    raise VisionUnavailableError([f"{m}: {last_error}" for m in attempts])
+    key = api_key or load_key()
+    system = TEXT_SYSTEM_RU if lang != "en" else TEXT_SYSTEM_EN
+    seen: list[str] = []
+    last_error: Exception | None = None
+    for model, attempts in (models or DEFAULT_MODELS):
+        client = GoogleVisionClient(api_key=key, model=model,
+                                    http_post=http_post)
+        for attempt in range(1, attempts + 1):
+            seen.append(f"{model}#{attempt}")
+            try:
+                result = client.analyze_text(text.strip()[:1000], system)
+                return result.digest
+            except GoogleVisionError as exc:
+                last_error = exc
+                if attempt < attempts:
+                    await asyncio.sleep(min(2 ** attempt, 8))
+                continue
+    raise VisionUnavailableError([f"{m}: {last_error}" for m in seen])
