@@ -560,15 +560,18 @@ class Repository:
 
     # ---------- вес: обратная связь диетолога ----------
 
-    async def add_weight(self, user_id: int, kg: float) -> Weight:
-        """Запись веса. Повторная запись за тот же день обновляется."""
+    async def add_weight(self, user_id: int, kg: float,
+                         today: date | None = None) -> Weight:
+        """Запись веса. Повторная запись за тот же день обновляется.
+
+        today - тестовый шв: по умолчанию локальный день пользователя
+        (дневной баг UTC-server vs local-user, docs/24); явная дата
+        делает вызовы детерминированными без параллели часов.
+        """
         from datetime import UTC, datetime
 
         user = await self.get_or_create_user(user_id)
-        # День пользователя, а не серверный: CI в UTC писал вес на сутки
-        # не туда при часовом поясе восточнее UTC (баг класса QA-fix
-        # 07.11, найден красным CI 10.11).
-        day = self._today(user)
+        day = today or self._today(user)
         existing = await self.session.get(Weight, (user_id, day))
         now = datetime.now(UTC)
         if existing is not None:
@@ -583,9 +586,10 @@ class Repository:
         await self.session.flush()
         return existing
 
-    async def weight_points(self, user_id: int, days: int = 30) -> list:
+    async def weight_points(self, user_id: int, days: int = 30,
+                            today: date | None = None) -> list:
         user = await self.get_or_create_user(user_id)
-        since = self._today(user) - timedelta(days=days)
+        since = (today or self._today(user)) - timedelta(days=days)
         result = await self.session.execute(
             select(Weight)
             .where(Weight.user_id == user_id, Weight.day >= since)
@@ -594,16 +598,21 @@ class Repository:
         return [WeightPoint(day=w.day, kg=float(w.kg))
                 for w in result.scalars().all()]
 
-    async def weekly_payload(self, user_id: int, lang: str) -> dict:
-        """Недельный отчёт и задачи (ядро «диетолога»)."""
+    async def weekly_payload(self, user_id: int, lang: str,
+                             today: date | None = None) -> dict:
+        """Недельный отчёт и задачи (ядро «диетолога»).
 
+        today - тестовый шв (как в weight_points): по умолчанию
+        локальный день пользователя.
+        """
         user = await self.get_or_create_user(user_id)
         norm = user.norm_kcal or 2000
         goal = user.goal or "maintain"
         weight = float(user.weight_kg or 70)
+        base_day = today or self._today(user)
         days = []
         for offset in range(6, -1, -1):
-            day = self._today(user) - timedelta(days=offset)
+            day = base_day - timedelta(days=offset)
             meals = await self._day_meals(user, day)
             kcal = sum(((m.kcal_min or 0) + (m.kcal_max or 0)) / 2
                        for m in meals)
