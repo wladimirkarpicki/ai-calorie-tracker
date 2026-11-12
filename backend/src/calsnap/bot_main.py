@@ -16,8 +16,7 @@ from calsnap.bot.meal_handlers import build_meal_router
 from calsnap.bot.payment_handlers import build_payment_router
 from calsnap.db.repository import Repository
 from calsnap.db.session import init_db, make_engine, make_session_factory
-from calsnap.payments.service import PaymentService
-from calsnap.payments.stars import StarsRail
+from calsnap.payments.service import default_service
 from calsnap.vision.http import default_client
 
 
@@ -66,7 +65,10 @@ async def main() -> None:
     @asynccontextmanager
     async def payment_service_factory():
         async with factory() as session:
-            yield PaymentService(Repository(session), {"stars": StarsRail()})
+            # Решение 2026-11-12 (карточка t_83271a77, Q5(a)): по
+            # умолчанию только Stars; TON/Cryptomus включаются
+            # флагами TON_ENABLE / CRYPTOMUS_ENABLE в default_service.
+            yield default_service(Repository(session))
             await session.commit()
 
     try:

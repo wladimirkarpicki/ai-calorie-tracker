@@ -3,7 +3,9 @@
 Раз в 5 минут берём pending-платежи старше 2 минут:
 
 - provider=ton: опрашиваем цепочку (TonPaymentVerifier) и выдаём Pro
-  только на finalized transfer_notification;
+  только на finalized transfer_notification; сам рейл включается
+  флагом TON_ENABLE=1 (решение 2026-11-12, карточка t_83271a77),
+  без флага платёж пропускается без действий;
 - provider=crypto (Cryptomus): запрашиваем детали платежа;
   включён только при CRYPTOMUS_ENABLE=1 и ключах.
 
@@ -107,6 +109,11 @@ async def reconcile_once(factory: async_sessionmaker) -> dict:
         for payment in pending:
             stats = replace(stats, checked=stats.checked + 1)
             if payment.provider == "ton":
+                if "ton" not in service.rails:
+                    # Флаг TON_ENABLE выключен (решение 2026-11-12):
+                    # сверка не выполняет действий.
+                    stats = replace(stats, skipped=stats.skipped + 1)
+                    continue
                 outcome = await service.verify_ton_payment(payment.id)
                 if outcome in ("paid", "duplicate"):
                     stats = replace(stats, paid=stats.paid + 1)

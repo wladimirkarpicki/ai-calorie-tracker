@@ -18,7 +18,7 @@ from calsnap.api.deps import repository_dependency
 from calsnap.bot.webappauth import InitDataError, check_webapp_signature
 from calsnap.core.limits import is_exhausted
 from calsnap.db.repository import Repository
-from calsnap.payments.cryptomus import CryptomusError, CryptomusRail
+from calsnap.payments.cryptomus import CryptomusError
 
 
 class AuthUser(BaseModel):
@@ -220,6 +220,11 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         if not reference:
             raise HTTPException(status_code=400, detail="reference is required")
         service = default_service(repo)
+        if "ton" not in service.rails:
+            # Флаг TON_ENABLE выключен (решение 2026-11-12): эндпоинт
+            # не выполняет никаких действий.
+            raise HTTPException(status_code=409,
+                                detail="TON rail is not configured") from None
         outcome = await service.verify_ton_payment(reference)
         await repo.session.commit()
         accepted = outcome in ("paid", "pending", "duplicate")
@@ -361,19 +366,27 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
     @app.post("/webhook/cryptomus")
     async def cryptomus_webhook(request: Request,
                                 repo: Repository = Depends(get_repo)) -> dict:
-        """Вебхук Cryptomus: проверка подписи, идемпотентная выдача Pro."""
+        """Вебхук Cryptomus: проверка подписи, идемпотентная выдача Pro.
+
+        Решение 2026-11-12 (карточка t_83271a77, Q5(a)): рейл по
+        умолчанию выключен. Без CRYPTOMUS_ENABLE=1 эндпоинт не делает
+        ничего: тело даже не читается.
+        """
+        from calsnap.payments.service import default_service
+
+        service = default_service(repo)
+        rail = service.rails.get("crypto")
+        if rail is None:
+            raise HTTPException(
+                status_code=409,
+                detail="cryptomus rail is not configured") from None
         body = await request.body()
         headers = {k.lower(): v for k, v in request.headers.items()}
-        rail = CryptomusRail()
         try:
             event = rail.verify_webhook(body, headers)
         except CryptomusError:
             raise HTTPException(status_code=403,
                                 detail="bad signature") from None
-        from calsnap.payments.service import PaymentService
-        from calsnap.payments.stars import StarsRail
-
-        service = PaymentService(repo, {"stars": StarsRail(), "crypto": rail})
         result = await service.apply_event(event)
         return {"result": result, "reference": event.reference}
 
