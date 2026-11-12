@@ -65,6 +65,18 @@ async def test_reconcile_grants_pro_once(stack, monkeypatch):
     assert stats2["checked"] == 0
 
 
+@pytest.mark.asyncio
+async def test_reconcile_skips_when_crypto_flag_off(stack, monkeypatch):
+    """Решение 2026-11-12: без CRYPTOMUS_ENABLE сверка не действует."""
+    _, factory, _ = stack
+    monkeypatch.delenv("CRYPTOMUS_ENABLE", raising=False)
+
+    stats = await reconcile.reconcile_once(factory)
+    assert stats["checked"] == 1
+    assert stats["paid"] == 0
+    assert stats["skipped"] == 1
+
+
 def test_is_final_paid_helper():
     assert reconcile.is_final_paid({"status": "paid", "is_final": True})
     assert reconcile.is_final_paid({"status": "paid_over", "is_final": True})

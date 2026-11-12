@@ -19,7 +19,11 @@ from calsnap.payments.cryptomus import (
     sign_request,
     verify_webhook,
 )
-from calsnap.payments.service import PaymentService
+from calsnap.payments.service import (
+    PaymentError,
+    PaymentService,
+    default_service,
+)
 
 API_KEY = "test-payment-key"
 WEBHOOK_KEY = "test-webhook-key"
@@ -127,3 +131,16 @@ async def test_webhook_confirm_check_does_not_grant(stack):
     assert result == "failed"
     user = await repo.get_or_create_user(12)
     assert user.tariff == "free"
+
+
+@pytest.mark.asyncio
+async def test_crypto_rail_off_by_default(stack, monkeypatch):
+    """Решение 2026-11-12: без CRYPTOMUS_ENABLE рейла нет в реестре,
+    create_payment падает с PaymentError."""
+    repo, _, _ = stack
+    monkeypatch.delenv("CRYPTOMUS_ENABLE", raising=False)
+    service = default_service(repo)
+    assert "crypto" not in service.rails
+    with pytest.raises(PaymentError, match="not configured"):
+        await service.create_payment(
+            11, PlanKind.PRO_MONTH, "crypto", "CalSnap Pro месяц")

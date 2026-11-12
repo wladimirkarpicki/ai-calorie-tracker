@@ -127,3 +127,20 @@ def test_parse_notification_helpers():
     assert parsed["amount"] == 5
     assert is_final(body) is True
     assert is_final(tx("m", 5, final=False)) is False
+
+
+@pytest.mark.parametrize("flag,expected", [
+    (None, False),
+    ("1", True),
+    ("true", True),
+])
+def test_ton_rail_flag_gates_registry(monkeypatch, flag, expected):
+    """Решение 2026-11-12: ton-рейл в реестре только при TON_ENABLE."""
+    from calsnap.payments.service import default_service
+
+    monkeypatch.delenv("TON_ENABLE", raising=False)
+    if flag is not None:
+        monkeypatch.setenv("TON_ENABLE", flag)
+    # default_service репозиторий только хранит: реестр строится по флагам.
+    service = default_service(object())
+    assert ("ton" in service.rails) is expected

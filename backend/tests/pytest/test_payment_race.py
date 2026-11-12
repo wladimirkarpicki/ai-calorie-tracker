@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from calsnap.db.models import Base, Payment, User
 from calsnap.db.repository import Repository
 from calsnap.payments.base import PaymentEvent, PaymentStatus
-from calsnap.payments.service import PaymentService
+from calsnap.payments.service import default_service
 
 
 async def _stack(tmp_path, name="race.sqlite3"):
@@ -46,7 +46,9 @@ def _event(reference: str, charge: str) -> PaymentEvent:
 
 async def _apply_and_commit(factory, event: PaymentEvent) -> str:
     async with factory() as session:
-        result = await PaymentService(Repository(session), {}).apply_event(event)
+        # Тот же реестр, что и в проде: дефолт 2026-11-12 = только
+        # stars (apply_event рейлами не пользуется, гонка - в БД).
+        result = await default_service(Repository(session)).apply_event(event)
         await session.commit()
         return result
 
