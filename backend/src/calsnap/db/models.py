@@ -128,6 +128,11 @@ class Event(Base):
     first_meal, paid. Спор бот vs приложение решается этими цифрами."""
 
     __tablename__ = "events"
+    # Индекс из миграции b2c3d4e5f6a7: выборки воронки идут по
+    # (user_id, name); без него в модели create_all и alembic расходятся.
+    __table_args__ = (
+        Index("ix_events_user_name", "user_id", "name"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id",
