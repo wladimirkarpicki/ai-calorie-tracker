@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+from contextlib import asynccontextmanager
 
 from arq import Worker
 from arq import cron as arq_cron
@@ -25,14 +26,49 @@ RECONCILE_MINUTES = frozenset(range(0, 60, 5))
 REMINDER_MINUTES = {0, 15, 30, 45}
 
 
+def _bot_token_for_worker(settings) -> str:
+    """Токен бота заданий worker-а.
+
+    Карточки приёмов, напоминания и скачивание файлов адресованы
+    пользователям - значит пользовательский бот. ADMIN_BOT_TOKEN здесь
+    не при чём: админ-команды живут в bot_main (docs/21). На дев-стенде
+    USER_BOT_TOKEN не задан - фолбэк на BOT_TOKEN.
+    """
+    return settings.user_bot_token or settings.bot_token
+
+
 async def startup(ctx) -> None:
     logging.basicConfig(level=logging.INFO)
     ctx["settings"] = load_settings()
-    from calsnap.db.session import make_engine, make_session_factory
+    from aiogram import Bot
 
-    engine = make_engine(ctx["settings"].database_url)
+    from calsnap.db.repository import Repository
+    from calsnap.db.session import make_engine, make_session_factory
+    from calsnap.vision.http import default_client
+
+    settings = ctx["settings"]
+    engine = make_engine(settings.database_url)
     ctx["engine"] = engine
-    ctx["factory"] = make_session_factory(engine)
+    factory = make_session_factory(engine)
+    ctx["factory"] = factory
+
+    # Задания читают эти ключи на первой строке (worker.py, reminders_job.py).
+    # Без них analyze_photo/analyze_voice и reminders_job падали с KeyError:
+    # прогресс-сообщение не редактировалось, приём не писался.
+    ctx["bot"] = Bot(token=_bot_token_for_worker(settings))
+    # Аварийный контур vision (analyze_image в цепочке OpenRouter) ждёт
+    # синхронный HttpClient: post(url, ...) -> .status/.json(). httpx здесь
+    # не подходит: AsyncClient протокол не реализует, а в образе worker-а
+    # httpx и нет вовсе (dev-зависимость для TestClient).
+    ctx["http_client"] = default_client()
+
+    @asynccontextmanager
+    async def repo_factory():
+        async with factory() as session:
+            yield Repository(session)
+            await session.commit()
+
+    ctx["repo_factory"] = repo_factory
     ctx["reconcile_task"] = asyncio.create_task(reconcile_loop(ctx["factory"]))
 
 
@@ -40,6 +76,11 @@ async def shutdown(ctx) -> None:
     task = ctx.get("reconcile_task")
     if task:
         task.cancel()
+    bot = ctx.get("bot")
+    if bot is not None:
+        # Закрываем aiohttp-сессию aiogram: иначе connector остаётся висеть
+        # до перезапуска контейнера.
+        await bot.session.close()
     engine = ctx.get("engine")
     if engine is not None:
         await engine.dispose()
