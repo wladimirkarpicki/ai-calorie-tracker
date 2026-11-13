@@ -172,25 +172,38 @@ class PaymentService:
         await self.repo.session.flush()
 
 
-def default_service(repo: Repository) -> PaymentService:
-    """Стандартный набор рейлов.
+def flag_enabled(name: str) -> bool:
+    """Явный флаг включения рейла: '1', 'true' или 'yes' (без пробелов)."""
+    return os.getenv(name, "").strip().lower() in ("1", "true", "yes")
 
-    - stars: единственный бесспорный рейл для digital внутри Telegram
-      (ToS 6.2);
-    - ton: TON Connect USDT для международной аудитории (согласие с
-      разделом 7, никакого контрагента). Включается только при заданном
-      TON_RECEIVING_WALLET, после юридической оценки (docs/17);
-    - cryptomus оставлен за флагом с предупреждением: Великобритания
-      ввела санкции против провайдера 08.10.2026 (docs/17), по умолчанию
-      НЕ подключается.
+
+def default_service(repo: Repository) -> PaymentService:
+    """Стандартный набор рейлов (решение 2026-11-12, карточка t_83271a77,
+    вопрос Q5, вариант a):
+
+    - stars: единственный рейл по умолчанию. Цифровые товары внутри
+      Telegram продаются только за Stars (Bot Developer ToS 6.2,
+      docs/16 раздел 1);
+    - ton: TON Connect USDT, по умолчанию ВЫКЛЮЧЕН. Включается явным
+      флагом TON_ENABLE=1 (кошелёк приёма остаётся в
+      TON_RECEIVING_WALLET): оплата криптой для резидентов РФ
+      запрещена с 01.09.2026 (282-ФЗ, ст. 15.25 КоАП, docs/16
+      раздел 7.2);
+    - cryptomus: по умолчанию ВЫКЛЮЧЕН за флагом CRYPTOMUS_ENABLE=1:
+      Великобритания ввела санкции против провайдера 08.10.2026
+      (docs/17).
+
+    С выключенными флагами create_payment с rail_kind 'ton'/'crypto'
+    падает с PaymentError 'rail ... not configured', а эндпоинты этих
+    рейлов не выполняют действий (409 в BFF).
     """
     rails: dict[str, PaymentRail] = {"stars": StarsRail()}
-    if os.getenv("TON_RECEIVING_WALLET"):
+    if flag_enabled("TON_ENABLE"):
         from calsnap.payments.ton import TonConnectRail
 
         rails["ton"] = TonConnectRail(
-            receiving_wallet=os.environ["TON_RECEIVING_WALLET"])
-    if os.getenv("CRYPTOMUS_ENABLE", "").lower() in ("1", "true", "yes"):
+            receiving_wallet=os.getenv("TON_RECEIVING_WALLET", ""))
+    if flag_enabled("CRYPTOMUS_ENABLE"):
         from calsnap.payments.cryptomus import CryptomusRail
 
         rails["crypto"] = CryptomusRail()

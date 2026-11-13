@@ -4,7 +4,6 @@
 import { useState } from "react";
 import { Card, PlanCard } from "../components/data";
 import { Button } from "../components/controls";
-import { TonPaymentSection } from "./TonPaymentSection";
 import { translate, type Lang, type TKey } from "../i18n";
 import { webApp } from "../telegram";
 
@@ -26,8 +25,9 @@ export function PaywallScreen({
   function pay() {
     const app = webApp();
     app?.HapticFeedback?.impactOccurred("medium");
-    // Оплата проходит через бота (invoice в Stars или лендинг),
-    // здесь показываем выбор и передаём управление боту.
+    // Оплата проходит через бота: invoice в Telegram Stars
+    // (решение 2026-11-12, карточка t_83271a77 Q5(a)), здесь
+    // показываем выбор и передаём управление боту.
     app?.openTelegramLink("https://t.me/calsnap_bot");
   }
 
@@ -73,11 +73,6 @@ export function PaywallScreen({
         onSelect={() => setSelected("year")}
         action={t("upg_to_pro")}
         onAction={pay}
-      />
-
-      <TonPaymentSection
-        lang={lang}
-        plan={selected === "year" ? "pro_year" : "pro_month"}
       />
 
       <p className="screen__hint">{t("disclaimer")}</p>

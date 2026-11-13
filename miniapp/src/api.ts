@@ -83,32 +83,6 @@ export function apiUpdateProfile(payload: Record<string, unknown>): Promise<Prof
   });
 }
 
-export interface TonInvoice {
-  reference: string;
-  memo: string;
-  master: string;
-  wallet: string;
-  amount_usd: string;
-  amount_units: number;
-  decimals: number;
-  jetton_gas: number;
-  expires_in: number;
-}
-
-export function apiCreateTonInvoice(plan: "pro_month" | "pro_year"): Promise<TonInvoice> {
-  return call<TonInvoice>("/api/payments/ton", {
-    method: "POST",
-    body: JSON.stringify({ plan }),
-  });
-}
-
-export function apiVerifyTonInvoice(reference: string): Promise<{ outcome: string }> {
-  return call<{ outcome: string }>("/api/payments/ton/verify", {
-    method: "POST",
-    body: JSON.stringify({ reference }),
-  });
-}
-
 export interface WeeklyPayload {
   avg_kcal: number;
   norm_kcal: number;
