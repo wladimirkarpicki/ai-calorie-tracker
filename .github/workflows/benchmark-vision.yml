@@ -34,8 +34,8 @@ jobs:
             exit 1
           fi
 
-      - name: Install pytest (offline benchmark checks)
-        run: pip install pytest==8.4.2
+      - name: Install pytest and Pillow (offline benchmark checks)
+        run: pip install pytest==8.4.2 Pillow==11.3.0
 
       - name: Offline benchmark tests (no network, secret not needed)
         working-directory: backend
