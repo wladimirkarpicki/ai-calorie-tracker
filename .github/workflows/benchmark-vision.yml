@@ -1,0 +1,55 @@
+name: benchmark-vision
+
+# CI benchmark of the prod vision provider accuracy (BLK-13, issue #14).
+# Live Google calls need a runner outside RU/BY geo block (benchmark
+# README, geo section), so the run happens here, not on the developer
+# machine in Lida. Secret GOOGLE_AI_STUDIO_KEY is injected by Actions
+# from repository secrets and never printed.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - 'benchmark/**'
+      - '.github/workflows/benchmark-vision.yml'
+
+jobs:
+  accuracy:
+    name: Google vision accuracy (Nutrition5k fixtures)
+    runs-on: ubuntu-latest
+    env:
+      GOOGLE_AI_STUDIO_KEY: ${{ secrets.GOOGLE_AI_STUDIO_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Guard - secret present (checks presence only)
+        run: |
+          if [ -z "${GOOGLE_AI_STUDIO_KEY:-}" ]; then
+            echo "GOOGLE_AI_STUDIO_KEY secret is missing in repository settings"
+            exit 1
+          fi
+
+      - name: Install pytest (offline benchmark checks)
+        run: pip install pytest==8.4.2
+
+      - name: Offline benchmark tests (no network, secret not needed)
+        working-directory: backend
+        run: pytest -q tests/pytest/test_accuracy.py tests/pytest/test_accuracy_report.py tests/pytest/test_build_fixtures.py
+
+      - name: Live accuracy run - Google provider on ubuntu runner
+        run: |
+          set -o pipefail
+          python benchmark/accuracy_report.py --lang ru 2>&1 | tee benchmark/results/benchmark-ci-run.log
+
+      - name: Upload report JSON and run log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vision-accuracy-${{ github.run_id }}
+          path: benchmark/results/
+          if-no-files-found: error
