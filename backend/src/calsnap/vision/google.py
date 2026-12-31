@@ -97,7 +97,7 @@ class GoogleVisionClient:
             raise GoogleVisionError(f"HTTP Error {exc.code}: {reason}"[:300]) from None
 
     def analyze_text(self, user_text: str, system_prompt: str,
-                     timeout: float = 120.0,
+                     timeout: float = 30.0,
                      max_tokens: int = 800) -> GoogleResult:
         """Текстовый разбор (без фото): тот же контракт дигеста."""
         if not self.api_key:
@@ -140,7 +140,7 @@ class GoogleVisionClient:
 
     def analyze(self, image_bytes: bytes, system_prompt: str,
                 user_text: str = "Оцени блюдо на фото",
-                timeout: float = 120.0,
+                timeout: float = 30.0,
                 max_tokens: int = 800) -> GoogleResult:
         if not self.api_key:
             raise GoogleVisionError("GAISK is not configured")

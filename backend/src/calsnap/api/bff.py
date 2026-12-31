@@ -79,15 +79,12 @@ def _lookup_product(lookup, barcode: str):
 
 
 def _provider_error(exc: Exception) -> str:
-    """Причина отказа провайдера: в лог подробно, в ответ только статус."""
+    """Причина отказа провайдера, коротко и без ключа."""
     attempts = getattr(exc, "attempts", None)
     last = str(attempts[-1] if attempts else exc)
     safe = re.sub(r"key=[^&\s'\"]+", "key=***", last)
     logger.warning("recognition failed: %s", safe[:500])
-    code = re.search(r"HTTP Error (\d{3})", safe)
-    if code:
-        return f"recognition failed: Google AI Studio answered {code[1]}"
-    return "recognition failed, try again"
+    return f"recognition failed: {safe[:220]}"
 
 
 class AuthUser(BaseModel):
