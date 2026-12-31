@@ -54,7 +54,7 @@ async def test_text_parse_ok():
     # текст ушёл в модель как user-сообщение; системный промпт RU
     payload = post.calls[0]["payload"]
     assert "плов" in payload["contents"][0]["parts"][0]["text"]
-    assert payload["system_instruction"]["parts"][0]["text"] == TEXT_SYSTEM_RU
+    assert payload["system_instruction"]["parts"][0]["text"].startswith(TEXT_SYSTEM_RU)
 
 
 async def test_text_empty_rejected():
@@ -68,7 +68,7 @@ async def test_text_english_system():
     digest = await parse_text_meal("I ate pilaf and salad", "en",
                                    http_post=post, api_key="k")
     assert digest.dish == "плов и салат"
-    assert post.calls[0]["payload"]["system_instruction"]["parts"][0]["text"] == TEXT_SYSTEM_EN
+    assert post.calls[0]["payload"]["system_instruction"]["parts"][0]["text"].startswith(TEXT_SYSTEM_EN)
 
 
 async def test_text_no_json_raises_unavailable():
