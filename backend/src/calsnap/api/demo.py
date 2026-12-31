@@ -59,6 +59,17 @@ DINNER = [
 ]
 
 
+def _demo_token() -> str:
+    """Ключ подписи демо-сессии.
+
+    На Vercel запросы могут попадать в разные инстансы, поэтому ключ общий
+    для деплоя. Секретом он быть не обязан: /api/demo/session и так выдаёт
+    сессию любому, кто прошёл защиту превью.
+    """
+    fixed = os.getenv("CALSNAP_DEMO_TOKEN") or os.getenv("VERCEL_DEPLOYMENT_ID")
+    return fixed or secrets.token_hex(32)
+
+
 def sign_init_data(token: str, user_id: int) -> str:
     fields = {
         "auth_date": str(int(time.time())),
@@ -121,7 +132,7 @@ async def seed(factory, today: date | None = None) -> None:
 
 
 def build_demo_app(database_url: str | None = None) -> FastAPI:
-    token = os.getenv("CALSNAP_DEMO_TOKEN") or secrets.token_hex(32)
+    token = _demo_token()
     url = (database_url or os.getenv("CALSNAP_DEMO_DB")
            or "sqlite+aiosqlite:////tmp/calsnap-demo.db")
     settings = Settings(
