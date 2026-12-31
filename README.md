@@ -1,77 +1,83 @@
-# CalSnap: Telegram-бот для подсчёта калорий по фото
+# AI Calorie Tracker: a Telegram bot that counts calories from a photo
 
-> Статус: MVP функционал закрыт (2026-11-06), идёт пост-MVP
-> стабилизация.
-> Последнее обновление: 2026-11-12.
+> Status: MVP feature-complete (2026-11-06), post-MVP stabilisation in progress.
+> Last updated: 2026-12-31.
 
-## Интерфейс
+## Interface
 
 <p align="center">
-  <img src="docs/screenshots/dashboard-dark.png" width="49%" alt="Calorie Tracker dashboard, dark theme">
-  <img src="docs/screenshots/dashboard-light.png" width="49%" alt="Calorie Tracker dashboard, light theme">
+  <img src="docs/screenshots/dashboard-dark.png" width="49%" alt="AI Calorie Tracker dashboard, dark theme">
+  <img src="docs/screenshots/dashboard-light.png" width="49%" alt="AI Calorie Tracker dashboard, light theme">
 </p>
 
-Веб-панель с примером данных. Её код в ветке [feat/web-dashboard](https://github.com/wladimirkarpicki/ai-calorie-tracker/tree/feat/web-dashboard/web).
+A web dashboard with sample data. It lives on the `main` branch; how to run it:
+[web/README.md](https://github.com/wladimirkarpicki/ai-calorie-tracker/blob/main/web/README.md).
 
-## Что это
+## What it is
 
-Telegram-бот, который по фотографии блюда определяет калорийность и БЖУ,
-считает дневной рацион (итог за день), выдаёт статистику за период
-и рекомендации.
+A Telegram bot that estimates calories, protein, fat and carbs from a photo of
+a dish, adds up the day's intake, and gives statistics for a period along with
+recommendations.
 
-## Структура репозитория
+## Repository layout
 
 ```
-backend/            бот и API (Python)
+backend/            bot and API (Python)
   src/calsnap/
-    core/           чистые функции: нутриенты, валидация дигеста,
-                    норма (Миффлин-Сан Жеору), лимиты
-    vision/         цепочка фолбэков OpenRouter + промпты
-    bot/            хендлеры aiogram, i18n (RU/EN), initData HMAC,
-                    конфиг, форматирование карточек
-    db/             модели SQLAlchemy, дневной итог
-    api/            Mini App BFF (FastAPI)
-  prompts/          системные промпты RU и EN
-  tests/            55 тестов (unittest, без сторонних зависимостей)
-miniapp/            Mini App (Vite + React + TS)
-  src/tokens.css    токены из кита ~/.dsh/tokens
-  src/components/   Ring, MacroBar, MealCard, Select, PlanCard...
-  src/screens/      Today, Stats, Profile, Paywall (RU/EN, 2 темы)
-deploy/             nginx для раздачи Mini App и /api
-.github/workflows/  CI: ruff, pytest, гейты emoji/hardcode
+    core/           pure functions: nutrients, digest validation,
+                    daily norm (Mifflin-St Jeor), limits
+    vision/         photo and text recognition (Google AI Studio,
+                    with a fallback chain) and prompts
+    bot/            aiogram handlers, i18n (RU/EN), initData HMAC,
+                    config, card formatting
+    db/             SQLAlchemy models, daily rollup
+    api/            Mini App and web dashboard BFF (FastAPI)
+  prompts/          system prompts, RU and EN
+  tests/            unit and async tests
+miniapp/            Telegram Mini App (Vite + React + TS)
+  src/tokens.css    design tokens
+  src/components/   calorie ring, macro bar, meal card, controls
+  src/screens/      Today, Stats, Profile and more (RU/EN, 2 themes)
+web/                web dashboard (Vite + React + TS)
+api/                serverless entry point for the dashboard demo
+deploy/             nginx config for the Mini App and /api
+.github/workflows/  CI: ruff, pytest, emoji and hardcode gates
 docker-compose.yml  bot, worker, api, postgres, redis, nginx
 ```
 
-## Стенды и CI/CD
+## Environments and CI/CD
 
-- Ветвь `dev` -> тестовый стенд (cd-test.yml): автодеплой, порты 180/8081.
-- Ветвь `main` -> прод (cd-prod.yml): ручной approve, порт 80.
-- Образы в GHCR: `ghcr.io/<repo>/backend:<prod|test|...>`; деплой -
-  rsync + `docker compose -f docker-compose.yml -f docker-compose.<stand>.yml up -d`,
-  доступы к серверам через секреты `TEST_DEPLOY_*`, `PROD_DEPLOY_*`.
-- Бенчмарк vision: `benchmark/` (фикстуры, манифест, `run.py`).
-- Mini App собирается в `miniapp/dist` и раздаётся nginx (deploy/nginx.conf).
+- Branch `dev` -> test environment (`cd-test.yml`): automatic build and deploy,
+  ports 180/8081.
+- Branch `main`: CI runs on every push. Production (`cd-prod.yml`) is started
+  only by hand, with a confirmation, port 80.
+- Images go to GHCR: `ghcr.io/<repo>/backend:<tag>`. Deployment is rsync +
+  `docker compose -f docker-compose.yml -f docker-compose.<env>.yml up -d`,
+  with server access through the `TEST_DEPLOY_*` and `PROD_DEPLOY_*` secrets.
+- Vision benchmark: `benchmark/` (fixtures, manifest, `run.py`).
+- The Mini App builds into `miniapp/dist` and is served by nginx
+  (`deploy/nginx.conf`).
 
-## Быстрый старт (dev)
+## Quick start (dev)
 
 ```
-# тесты ядра (встроенным Python достаточно)
+# core tests (plain Python is enough)
 python -m unittest discover -s backend/tests -t backend
 
-# полный стек
-cp .env.example .env    # заполнить BOT_TOKEN и OPENROUTER_API_KEY
+# full stack
+cp .env.example .env    # fill in BOT_TOKEN and GAISK
 docker compose up --build
 
 # Mini App
 cd miniapp && npm install && npm run dev
 ```
 
-## Правила работы над проектом
+## Project rules
 
-- Все цифры в документах - только из проверенных источников со ссылкой.
-  Нет источника - пишем "нет данных" вместо оценки.
-- Никаких эмодзи в документах, коде, коммитах и интерфейсе.
-- Тире (em dash, en dash) не используем: двоеточие, запятая, скобки.
-- Если будет Mini App или веб-превью - оно собирается по дизайн-системе
-  репозитория (токены, восемь состояний, мобайл-ферст, никакого native select,
-  гейты `verify_*` и `lint_*` запускаются перед сдачей).
+- Every figure in the documents comes from a verified source, with a link.
+  Without a source we write "no data" instead of an estimate.
+- No emoji in documents, code, commits or the interface.
+- No em or en dashes: use a colon, a comma or brackets.
+- Any Mini App or web preview is built on the repository's design system
+  (tokens, eight states, mobile first, no native select; the `verify_*` and
+  `lint_*` gates run before handover).
