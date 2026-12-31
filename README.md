@@ -21,6 +21,9 @@ recommendations.
 
 ## Repository layout
 
+Components, data flow and deployment:
+[docs/ARCHITECTURE.md](https://github.com/wladimirkarpicki/ai-calorie-tracker/blob/main/docs/ARCHITECTURE.md).
+
 ```
 backend/            bot and API (Python)
   src/calsnap/
