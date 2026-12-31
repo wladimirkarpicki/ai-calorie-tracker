@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from calsnap.vision.google import env_key
+
 
 def _bool(name: str, default: bool = False) -> bool:
     raw = os.getenv(name)
@@ -57,7 +59,9 @@ def load_settings() -> Settings:
     if not token:
         raise RuntimeError("BOT_TOKEN is required")
     api_key = os.getenv("OPENROUTER_API_KEY", "")
-    if not api_key:
+    # Ключ OpenRouter нужен только когда он выбран провайдером: боевой
+    # контур (Google AI Studio) без него не должен падать на старте.
+    if not api_key and os.getenv("VISION_PROVIDER", "google") == "openrouter":
         raise RuntimeError("OPENROUTER_API_KEY is required")
     return Settings(
         bot_token=token,
@@ -65,7 +69,7 @@ def load_settings() -> Settings:
         admin_bot_token=os.getenv("ADMIN_BOT_TOKEN", ""),
         bot_role=os.getenv("BOT_ROLE", "user"),
         openrouter_api_key=api_key,
-        google_ai_studio_key=os.getenv("GOOGLE_AI_STUDIO_KEY", ""),
+        google_ai_studio_key=env_key(),
         nvidia_api_key=os.getenv("NVIDIA_API_KEY", ""),
         vision_provider=os.getenv("VISION_PROVIDER", "google"),
         google_vision_model=os.getenv("GOOGLE_MODEL", "gemini-3.5-flash-lite"),

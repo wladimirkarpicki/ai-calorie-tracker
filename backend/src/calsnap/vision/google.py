@@ -21,6 +21,7 @@ import json
 import os
 import time
 from dataclasses import dataclass
+from urllib import error as urlerror
 from urllib import request as urlrequest
 
 from calsnap.core.digest import Digest, DigestError, parse_digest
@@ -41,15 +42,24 @@ class GoogleResult:
     latency: float
 
 
+# GAISK - основное имя; старое остаётся для уже настроенных стендов и CI.
+KEY_ENV_NAMES = ("GAISK", "GOOGLE_AI_STUDIO_KEY")
+
+
+def env_key() -> str:
+    """Ключ Google AI Studio из окружения процесса."""
+    return next((os.environ[n] for n in KEY_ENV_NAMES if os.environ.get(n)), "")
+
+
 def load_key() -> str:
-    key = os.getenv("GOOGLE_AI_STUDIO_KEY", "")
+    key = env_key()
     if not key:
         env = os.getenv("ENV_FILE") or str(
             _project_root() / ".env")
         try:
             if os.path.exists(env):
                 for line in open(env, encoding="utf-8").read().splitlines():
-                    if line.startswith("GOOGLE_AI_STUDIO_KEY="):
+                    if line.startswith(tuple(f"{n}=" for n in KEY_ENV_NAMES)):
                         return line.split("=", 1)[1].strip()
         except OSError:
             pass
@@ -75,15 +85,23 @@ class GoogleVisionClient:
         req = urlrequest.Request(
             url, data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"}, method="POST")
-        with urlrequest.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+        try:
+            with urlrequest.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urlerror.HTTPError as exc:
+            # причина отказа лежит в теле ответа; ключ (в URL) в текст не идёт
+            try:
+                reason = json.loads(exc.read().decode("utf-8"))["error"]["message"]
+            except Exception:
+                reason = exc.reason
+            raise GoogleVisionError(f"HTTP Error {exc.code}: {reason}"[:300]) from None
 
     def analyze_text(self, user_text: str, system_prompt: str,
-                     timeout: float = 120.0,
-                     max_tokens: int = 800) -> GoogleResult:
+                     timeout: float = 30.0,
+                     max_tokens: int = 2000) -> GoogleResult:
         """Текстовый разбор (без фото): тот же контракт дигеста."""
         if not self.api_key:
-            raise GoogleVisionError("GOOGLE_AI_STUDIO_KEY is not configured")
+            raise GoogleVisionError("GAISK is not configured")
         payload = {
             "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": [{
@@ -122,10 +140,10 @@ class GoogleVisionClient:
 
     def analyze(self, image_bytes: bytes, system_prompt: str,
                 user_text: str = "Оцени блюдо на фото",
-                timeout: float = 120.0,
-                max_tokens: int = 800) -> GoogleResult:
+                timeout: float = 30.0,
+                max_tokens: int = 2000) -> GoogleResult:
         if not self.api_key:
-            raise GoogleVisionError("GOOGLE_AI_STUDIO_KEY is not configured")
+            raise GoogleVisionError("GAISK is not configured")
         payload = {
             "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": [{

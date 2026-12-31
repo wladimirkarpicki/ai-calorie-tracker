@@ -216,6 +216,9 @@ class Repository:
                 grams=item.grams,
                 hidden=item.hidden,
                 confidence=item.confidence,
+                protein_g=item.protein_g,
+                fat_g=item.fat_g,
+                carbs_g=item.carbs_g,
             ))
         if first_meal:
             await self.log_event(user_id, "first_meal")
@@ -476,7 +479,7 @@ class Repository:
             "quota": {"used": used, "limit": limit, "tariff": user.tariff},
             "meals": [{
                 "id": m.id,
-                "dish": (m.items[0].name_raw if m.items else "блюдо"),
+                "dish": _meal_title(m),
                 "kcal_min": m.kcal_min or 0,
                 "kcal_max": m.kcal_max or 0,
                 "grams": sum(float(i.grams) for i in m.items) or 0,
@@ -933,9 +936,10 @@ class Repository:
         rows: list[ExportItem] = []
         for meal in await self._all_meals(user_id):
             local = self._local_stamp(user, meal.eaten_at)
-            for item in meal.items:
-                if item.hidden:
-                    continue
+            visible = [i for i in meal.items if not i.hidden]
+            for item in visible:
+                # у приёма из одного компонента макросы приёма и есть его
+                only = meal if len(visible) == 1 else None
                 rows.append(ExportItem(
                     day=local[0],
                     time=local[1],
@@ -948,9 +952,12 @@ class Repository:
                     grams=float(item.grams or 0),
                     kcal_min=meal.kcal_min,
                     kcal_max=meal.kcal_max,
-                    protein_g=item.protein_g,
-                    fat_g=item.fat_g,
-                    carbs_g=item.carbs_g,
+                    protein_g=item.protein_g if item.protein_g is not None
+                    else getattr(only, "protein_g", None),
+                    fat_g=item.fat_g if item.fat_g is not None
+                    else getattr(only, "fat_g", None),
+                    carbs_g=item.carbs_g if item.carbs_g is not None
+                    else getattr(only, "carbs_g", None),
                     alcohol_g=None,
                     confidence=item.confidence,
                     model=meal.model,
@@ -1071,6 +1078,15 @@ class Repository:
         stamp = value if value.tzinfo else value.replace(tzinfo=UTC)
         local = stamp.astimezone(tz)
         return local.date().isoformat(), local.strftime("%H:%M")
+
+
+def _meal_title(meal) -> str:
+    """Название приёма в ленте дня: первый видимый компонент и "+N"."""
+    names = [i.name_raw for i in meal.items if not i.hidden]
+    names = names or [i.name_raw for i in meal.items]
+    if not names:
+        return "-"
+    return f"{names[0]} +{len(names) - 1}" if len(names) > 1 else names[0]
 
 
 def max_streak(bars: list[dict], norm: int) -> int:

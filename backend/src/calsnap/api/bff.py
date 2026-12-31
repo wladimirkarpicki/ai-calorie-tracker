@@ -11,14 +11,79 @@
 
 from __future__ import annotations
 
+import base64
+import logging
+import re
+
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from calsnap.api.deps import repository_dependency
 from calsnap.bot.webappauth import InitDataError, check_webapp_signature
 from calsnap.core.limits import is_exhausted
+from calsnap.core.norm import ACTIVITY, GOAL_FACTOR
 from calsnap.db.repository import Repository
 from calsnap.payments.cryptomus import CryptomusError
+from calsnap.vision.chain import VisionUnavailableError
+from calsnap.vision.google import load_key
+from calsnap.vision.http import default_client
+
+logger = logging.getLogger(__name__)
+
+MAX_PHOTO_B64 = 8 * 1024 * 1024
+NO_KEY_DETAIL = "recognition needs GAISK (a Google AI Studio API key)"
+
+
+def _has_recognition_key(settings) -> bool:
+    return bool(settings.google_ai_studio_key or load_key())
+
+
+PROFILE_CHOICES = {
+    "sex": ("male", "female"),
+    "activity": tuple(ACTIVITY),
+    "goal": tuple(GOAL_FACTOR),
+}
+PROFILE_RANGES = {
+    "birth_year": (1925, 2015),
+    "height_cm": (80, 250),
+    "weight_kg": (30, 300),
+}
+
+
+def _clean_profile(payload: dict) -> dict:
+    """Только известные поля в допустимых пределах (как в core.norm)."""
+    clean: dict = {}
+    for key, choices in PROFILE_CHOICES.items():
+        if key in payload:
+            if payload[key] not in choices:
+                raise ValueError(key)
+            clean[key] = payload[key]
+    for key, (low, high) in PROFILE_RANGES.items():
+        if key in payload:
+            value = float(payload[key])
+            if not low <= value <= high:
+                raise ValueError(key)
+            clean[key] = value if key == "weight_kg" else int(value)
+    return clean
+
+
+def _lookup_product(lookup, barcode: str):
+    try:
+        product = lookup.lookup(barcode)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    if product is None:
+        raise HTTPException(status_code=404, detail="product not found")
+    return product
+
+
+def _provider_error(exc: Exception) -> str:
+    """Причина отказа провайдера, коротко и без ключа."""
+    attempts = getattr(exc, "attempts", None)
+    last = str(attempts[-1] if attempts else exc)
+    safe = re.sub(r"key=[^&\s'\"]+", "key=***", last)
+    logger.warning("recognition failed: %s", safe[:500])
+    return f"recognition failed: {safe[:220]}"
 
 
 class AuthUser(BaseModel):
@@ -104,7 +169,12 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
     async def update_profile(payload: dict,
                              user: AuthUser = Depends(auth),
                              repo: Repository = Depends(get_repo)) -> dict:
-        return await repo.update_profile_and_norm(user.id, payload, norms)
+        try:
+            clean = _clean_profile(payload)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400,
+                                detail="invalid profile value") from None
+        return await repo.update_profile_and_norm(user.id, clean, norms)
 
     @app.get("/api/quota")
     async def quota(user: AuthUser = Depends(auth),
@@ -231,6 +301,62 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         return {"reference": reference, "outcome": outcome,
                 "status": "accepted" if accepted else "conflict"}
 
+    @app.get("/api/features")
+    async def features() -> dict:
+        """Что доступно в этой сборке: веб-интерфейс не обещает лишнего."""
+        return {"recognition": _has_recognition_key(settings)}
+
+    @app.post("/api/meals/photo")
+    async def meal_from_photo(payload: dict,
+                              user: AuthUser = Depends(auth),
+                              repo: Repository = Depends(get_repo)) -> dict:
+        """Фото (base64 JPEG/PNG) -> та же цепочка, что у бота -> дневник."""
+        await _require_quota(repo, user.id)
+        if not _has_recognition_key(settings):
+            raise HTTPException(status_code=503, detail=NO_KEY_DETAIL)
+        encoded = payload.get("image_b64")
+        if not isinstance(encoded, str) or not encoded:
+            raise HTTPException(status_code=400, detail="image_b64 is required")
+        if len(encoded) > MAX_PHOTO_B64:
+            raise HTTPException(status_code=413, detail="photo is too large")
+
+        from calsnap.core.digest import DigestError
+        from calsnap.vision.prompt import load_system_prompt
+        from calsnap.worker import _analyze_with_fallback, compress_jpeg
+
+        try:
+            image = compress_jpeg(base64.b64decode(encoded, validate=True))
+        except Exception:
+            raise HTTPException(status_code=400,
+                                detail="not a readable image") from None
+        try:
+            result = await _analyze_with_fallback(
+                image_bytes=image,
+                system_prompt=load_system_prompt(user.lang),
+                settings=settings,
+                http_client=default_client(),
+            )
+        except DigestError as exc:
+            raise HTTPException(status_code=422,
+                                detail=f"cannot read the photo: {exc.code}") from None
+        except Exception as exc:
+            raise HTTPException(status_code=502,
+                                detail=_provider_error(exc)) from exc
+        meal_id = await repo.save_meal_from_digest(
+            user.id, result.digest, result.model,
+            drop_photo_immediately=True)
+        await repo.session.commit()
+        return {"meal_id": meal_id, "digest": _digest_dict(result.digest)}
+
+    @app.delete("/api/meals/{meal_id}")
+    async def meal_delete(meal_id: int,
+                          user: AuthUser = Depends(auth),
+                          repo: Repository = Depends(get_repo)) -> dict:
+        """Удаление приёма из дневника (только своего)."""
+        await repo.delete_meal(user.id, meal_id)
+        await repo.session.commit()
+        return await repo.today_payload(user.id, user.lang)
+
     @app.post("/api/meals/barcode")
     async def meal_from_barcode(payload: dict,
                                 user: AuthUser = Depends(auth),
@@ -242,10 +368,12 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         await _require_quota(repo, user.id)
         barcode = str(payload.get("barcode", ""))
         grams = payload.get("grams")
-        product = BarcodeLookup().lookup(barcode)
-        if product is None:
-            raise HTTPException(status_code=404, detail="product not found")
-        grams = float(grams) if grams else suggested_grams(product)
+        product = _lookup_product(BarcodeLookup(), barcode)
+        try:
+            grams = float(grams) if grams else suggested_grams(product)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400,
+                                detail="grams must be a number") from None
         meal_id = await _save_product_meal(repo, user.id, product, grams)
         await repo.session.commit()
         return {"meal_id": meal_id, "name": product.name,
@@ -267,8 +395,14 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
                 api_key=settings.google_ai_studio_key,
             )
         except Exception as exc:
+            if not _has_recognition_key(settings):
+                raise HTTPException(status_code=503,
+                                    detail=NO_KEY_DETAIL) from exc
+            if isinstance(exc, VisionUnavailableError):
+                raise HTTPException(status_code=502,
+                                    detail=_provider_error(exc)) from exc
             raise HTTPException(status_code=422,
-                                detail=f"cannot parse text: {exc}") from exc
+                                detail="cannot parse text, try rephrasing") from exc
         return {"digest": _digest_dict(digest)}
 
     @app.post("/api/meals/text/save")
@@ -287,8 +421,14 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
                 api_key=settings.google_ai_studio_key,
             )
         except Exception as exc:
+            if not _has_recognition_key(settings):
+                raise HTTPException(status_code=503,
+                                    detail=NO_KEY_DETAIL) from exc
+            if isinstance(exc, VisionUnavailableError):
+                raise HTTPException(status_code=502,
+                                    detail=_provider_error(exc)) from exc
             raise HTTPException(status_code=422,
-                                detail=f"cannot parse text: {exc}") from exc
+                                detail="cannot parse text, try rephrasing") from exc
         meal_id = await repo.save_meal_from_digest(
             user.id, digest, "text-chain", source_override="text")
         await repo.session.commit()
@@ -305,9 +445,7 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         await _require_quota(repo, user.id)
         barcode = str(payload.get("barcode", ""))
         grams = payload.get("grams") or 100
-        product = BarcodeLookup().lookup(barcode)
-        if product is None:
-            raise HTTPException(status_code=404, detail="product not found")
+        product = _lookup_product(BarcodeLookup(), barcode)
         try:
             grams = float(grams)
         except (TypeError, ValueError):

@@ -17,6 +17,12 @@ def _prompt_file(lang: str = "ru") -> Path:
     return PROMPTS_DIR / name
 
 
+def load_schema(lang: str = "ru") -> str:
+    """[SCHEMA]: имена полей, которых ждёт parse_digest."""
+    text = _prompt_file(lang).read_text(encoding="utf-8")
+    return text.split("[SCHEMA]", 1)[1].split("[EXAMPLES]", 1)[0].strip()
+
+
 def load_system_prompt(lang: str = "ru") -> str:
     """[SYSTEM] + [SCHEMA]: полный контракт ответа для модели."""
     text = _prompt_file(lang).read_text(encoding="utf-8")

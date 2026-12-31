@@ -102,7 +102,7 @@ def build_worker(redis_url: str) -> Worker:
     return Worker(
         functions=[analyze_photo, analyze_voice, reconcile_job,
                    reminders_job],
-        redis_settings=RedisSettings.from_url(redis_url),
+        redis_settings=RedisSettings.from_dsn(redis_url),
         on_startup=startup,
         on_shutdown=shutdown,
         cron_jobs=[
