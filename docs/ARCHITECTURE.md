@@ -105,6 +105,6 @@ different instances.
   the test server if its secrets are set.
 - `cd-prod.yml`: manual start with confirmation.
 - `benchmark-vision.yml`: recognition accuracy run (`benchmark/`).
-- The backend image includes `alembic.ini` and `migrations/`, so the deploy
-  workflows can run `alembic upgrade head` inside it. It does not include
-  `backend/prompts`, which photo and text recognition read.
+- The backend image includes `alembic.ini`, `migrations/` and `prompts/`, so
+  the deploy workflows can run `alembic upgrade head` inside it and recognition
+  finds its system prompts.

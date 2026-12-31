@@ -14,6 +14,9 @@ RUN pip install --no-cache-dir -e .
 COPY alembic.ini ./
 COPY migrations ./migrations
 
+# System prompts read by photo and text recognition.
+COPY prompts ./prompts
+
 EXPOSE 8080
 
 CMD ["python", "-m", "calsnap.bot_main"]

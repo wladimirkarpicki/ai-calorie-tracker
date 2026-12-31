@@ -51,7 +51,7 @@ async def main() -> None:
     logging.basicConfig(level=logging.INFO)
     settings = load_settings()
     bot = Bot(token=_bot_token_for_role(settings))
-    redis = await create_pool(RedisSettings.from_url(settings.redis_url))
+    redis = await create_pool(RedisSettings.from_dsn(settings.redis_url))
     engine = make_engine(settings.database_url)
     await init_db(engine)
     factory = make_session_factory(engine)
