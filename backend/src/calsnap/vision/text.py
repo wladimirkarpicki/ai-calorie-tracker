@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from calsnap.core.digest import Digest, DigestError
 from calsnap.vision.chain import VisionUnavailableError
+from calsnap.vision.prompt import load_schema
 
 TEXT_SYSTEM_RU = (
     "Ты нутрициолог-аналитик. Пользователь описывает еду текстом. "
@@ -60,7 +61,10 @@ async def parse_text_meal(
     from calsnap.vision.google import load_key
 
     key = api_key or load_key()
+    # Без самой схемы модель придумывает имена полей (weight_g вместо
+    # grams), и parse_digest отклоняет ответ.
     system = TEXT_SYSTEM_RU if lang != "en" else TEXT_SYSTEM_EN
+    system = f"{system}\n\n{load_schema(lang)}"
     seen: list[str] = []
     last_error: Exception | None = None
     for model, attempts in (models or DEFAULT_MODELS):

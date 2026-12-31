@@ -111,3 +111,22 @@ def test_delete_only_own_meal(client):
     assert len(left) == len(meal) - 1
     assert client.delete("/api/meals/999999", headers=head).status_code == 200
     assert client.delete("/api/meals/1").status_code == 401
+
+
+async def test_text_prompt_carries_the_field_names():
+    """Ключи ответа модель берёт из промпта: без схемы текст не разбирается."""
+    import json
+
+    from calsnap.vision.text import parse_text_meal
+
+    seen = []
+
+    def post(url, payload, timeout):
+        seen.append(payload["system_instruction"]["parts"][0]["text"])
+        answer = {"dish": "Plov", "total_grams": 300, "confidence": 0.8,
+                  "items": [{"name": "Plov", "grams": 300, "confidence": 0.8}]}
+        return {"candidates": [{"content": {"parts": [{"text": json.dumps(answer)}]}}]}
+
+    for lang in ("en", "ru"):
+        await parse_text_meal("plov", lang=lang, http_post=post, api_key="test-key")
+    assert all('"grams"' in prompt and '"hidden"' in prompt for prompt in seen)

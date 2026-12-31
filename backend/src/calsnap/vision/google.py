@@ -98,7 +98,7 @@ class GoogleVisionClient:
 
     def analyze_text(self, user_text: str, system_prompt: str,
                      timeout: float = 30.0,
-                     max_tokens: int = 800) -> GoogleResult:
+                     max_tokens: int = 2000) -> GoogleResult:
         """Текстовый разбор (без фото): тот же контракт дигеста."""
         if not self.api_key:
             raise GoogleVisionError("GAISK is not configured")
@@ -141,7 +141,7 @@ class GoogleVisionClient:
     def analyze(self, image_bytes: bytes, system_prompt: str,
                 user_text: str = "Оцени блюдо на фото",
                 timeout: float = 30.0,
-                max_tokens: int = 800) -> GoogleResult:
+                max_tokens: int = 2000) -> GoogleResult:
         if not self.api_key:
             raise GoogleVisionError("GAISK is not configured")
         payload = {
