@@ -21,6 +21,7 @@ import json
 import os
 import time
 from dataclasses import dataclass
+from urllib import error as urlerror
 from urllib import request as urlrequest
 
 from calsnap.core.digest import Digest, DigestError, parse_digest
@@ -84,8 +85,16 @@ class GoogleVisionClient:
         req = urlrequest.Request(
             url, data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"}, method="POST")
-        with urlrequest.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+        try:
+            with urlrequest.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urlerror.HTTPError as exc:
+            # причина отказа лежит в теле ответа; ключ (в URL) в текст не идёт
+            try:
+                reason = json.loads(exc.read().decode("utf-8"))["error"]["message"]
+            except Exception:
+                reason = exc.reason
+            raise GoogleVisionError(f"HTTP Error {exc.code}: {reason}"[:300]) from None
 
     def analyze_text(self, user_text: str, system_prompt: str,
                      timeout: float = 120.0,

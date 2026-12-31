@@ -12,6 +12,8 @@
 from __future__ import annotations
 
 import base64
+import logging
+import re
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel
@@ -22,9 +24,12 @@ from calsnap.core.limits import is_exhausted
 from calsnap.core.norm import ACTIVITY, GOAL_FACTOR
 from calsnap.db.repository import Repository
 from calsnap.payments.cryptomus import CryptomusError
+from calsnap.vision.chain import VisionUnavailableError
 from calsnap.vision.google import load_key
 from calsnap.vision.http import default_client
 
+
+logger = logging.getLogger(__name__)
 
 MAX_PHOTO_B64 = 8 * 1024 * 1024
 NO_KEY_DETAIL = "recognition needs GAISK (a Google AI Studio API key)"
@@ -71,6 +76,18 @@ def _lookup_product(lookup, barcode: str):
     if product is None:
         raise HTTPException(status_code=404, detail="product not found")
     return product
+
+
+def _provider_error(exc: Exception) -> str:
+    """Причина отказа провайдера: в лог подробно, в ответ только статус."""
+    attempts = getattr(exc, "attempts", None)
+    last = str(attempts[-1] if attempts else exc)
+    safe = re.sub(r"key=[^&\s'\"]+", "key=***", last)
+    logger.warning("recognition failed: %s", safe[:500])
+    code = re.search(r"HTTP Error (\d{3})", safe)
+    if code:
+        return f"recognition failed: Google AI Studio answered {code[1]}"
+    return "recognition failed, try again"
 
 
 class AuthUser(BaseModel):
@@ -328,7 +345,7 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
                                 detail=f"cannot read the photo: {exc.code}") from None
         except Exception as exc:
             raise HTTPException(status_code=502,
-                                detail="recognition failed, try again") from exc
+                                detail=_provider_error(exc)) from exc
         meal_id = await repo.save_meal_from_digest(
             user.id, result.digest, result.model,
             drop_photo_immediately=True)
@@ -385,6 +402,9 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
             if not _has_recognition_key(settings):
                 raise HTTPException(status_code=503,
                                     detail=NO_KEY_DETAIL) from exc
+            if isinstance(exc, VisionUnavailableError):
+                raise HTTPException(status_code=502,
+                                    detail=_provider_error(exc)) from exc
             raise HTTPException(status_code=422,
                                 detail="cannot parse text, try rephrasing") from exc
         return {"digest": _digest_dict(digest)}
@@ -408,6 +428,9 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
             if not _has_recognition_key(settings):
                 raise HTTPException(status_code=503,
                                     detail=NO_KEY_DETAIL) from exc
+            if isinstance(exc, VisionUnavailableError):
+                raise HTTPException(status_code=502,
+                                    detail=_provider_error(exc)) from exc
             raise HTTPException(status_code=422,
                                 detail="cannot parse text, try rephrasing") from exc
         meal_id = await repo.save_meal_from_digest(
