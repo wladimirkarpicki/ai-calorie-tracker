@@ -4,6 +4,16 @@
 > стабилизация.
 > Последнее обновление: 2026-11-12.
 
+<!-- Screenshots: uncomment when the images from the running app are in docs/screenshots/.
+
+## Интерфейс
+
+<p align="center">
+  <img src="docs/screenshots/dashboard-dark.png" width="49%" alt="AI Calorie Tracker dashboard, dark theme">
+  <img src="docs/screenshots/dashboard-light.png" width="49%" alt="AI Calorie Tracker dashboard, light theme">
+</p>
+-->
+
 ## Что это
 
 Telegram-бот, который по фотографии блюда определяет калорийность и БЖУ,
