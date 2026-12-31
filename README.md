@@ -4,6 +4,15 @@
 > стабилизация.
 > Последнее обновление: 2026-11-12.
 
+## Интерфейс
+
+<p align="center">
+  <img src="docs/screenshots/dashboard-dark.png" width="49%" alt="Calorie Tracker dashboard, dark theme">
+  <img src="docs/screenshots/dashboard-light.png" width="49%" alt="Calorie Tracker dashboard, light theme">
+</p>
+
+Веб-панель с примером данных. Её код в ветке [feat/web-dashboard](https://github.com/wladimirkarpicki/ai-calorie-tracker/tree/feat/web-dashboard/web).
+
 ## Что это
 
 Telegram-бот, который по фотографии блюда определяет калорийность и БЖУ,
