@@ -87,5 +87,5 @@ table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 td:nth-child(2) { white-space: normal; min-width: 200px; }
 .form { display: grid; gap: 14px; }
-.form label { display: grid; gap: 6px; }
+.form label, .field { display: grid; gap: 6px; }
 .big { font-size: 40px; font-weight: 700; margin: 0 0 6px; }

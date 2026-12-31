@@ -1,10 +1,8 @@
-# CalSnap: Telegram-бот для подсчёта калорий по фото
+# AI Calorie Tracker: Telegram-бот для подсчёта калорий по фото
 
 > Статус: MVP функционал закрыт (2026-11-06), идёт пост-MVP
 > стабилизация.
 > Последнее обновление: 2026-11-12.
-
-<!-- Screenshots: uncomment when the images from the running app are in docs/screenshots/.
 
 ## Интерфейс
 
@@ -12,7 +10,8 @@
   <img src="docs/screenshots/dashboard-dark.png" width="49%" alt="AI Calorie Tracker dashboard, dark theme">
   <img src="docs/screenshots/dashboard-light.png" width="49%" alt="AI Calorie Tracker dashboard, light theme">
 </p>
--->
+
+Веб-панель с примером данных; как запустить: [web/README.md](web/README.md).
 
 ## Что это
 

@@ -35,16 +35,16 @@ function Form({ profile, onSaved }: { profile: ExportData["profile"]; onSaved: (
           );
       }}
     >
-      <label>Sex<Segmented value={sex} onChange={setSex} options={[["male", "Male"], ["female", "Female"]]} /></label>
+      <div className="field"><span>Sex</span><Segmented value={sex} onChange={setSex} options={[["male", "Male"], ["female", "Female"]]} /></div>
       <label>Year of birth<input type="number" min={1930} max={2015} required value={birthYear} onChange={(e) => setBirthYear(e.target.value)} /></label>
       <label>Height, cm<input type="number" min={80} max={250} required value={height} onChange={(e) => setHeight(e.target.value)} /></label>
       <label>Weight, kg<input type="number" step="0.1" min={30} max={300} required value={weight} onChange={(e) => setWeight(e.target.value)} /></label>
-      <label>Activity
+      <div className="field"><span>Activity</span>
         <Segmented value={activity} onChange={setActivity} options={[["sedentary", "Sedentary"], ["light", "Light"], ["moderate", "Moderate"], ["high", "High"]]} />
-      </label>
-      <label>Goal
+      </div>
+      <div className="field"><span>Goal</span>
         <Segmented value={goal} onChange={setGoal} options={[["weight_loss", "Lose weight"], ["maintain", "Maintain"], ["mass", "Gain mass"]]} />
-      </label>
+      </div>
       <button className="primary">Save</button>
       <p className="status" role="status">{status}</p>
     </form>
