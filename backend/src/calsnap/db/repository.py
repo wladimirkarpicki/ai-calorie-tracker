@@ -216,6 +216,9 @@ class Repository:
                 grams=item.grams,
                 hidden=item.hidden,
                 confidence=item.confidence,
+                protein_g=item.protein_g,
+                fat_g=item.fat_g,
+                carbs_g=item.carbs_g,
             ))
         if first_meal:
             await self.log_event(user_id, "first_meal")
@@ -933,9 +936,10 @@ class Repository:
         rows: list[ExportItem] = []
         for meal in await self._all_meals(user_id):
             local = self._local_stamp(user, meal.eaten_at)
-            for item in meal.items:
-                if item.hidden:
-                    continue
+            visible = [i for i in meal.items if not i.hidden]
+            for item in visible:
+                # у приёма из одного компонента макросы приёма и есть его
+                only = meal if len(visible) == 1 else None
                 rows.append(ExportItem(
                     day=local[0],
                     time=local[1],
@@ -948,9 +952,12 @@ class Repository:
                     grams=float(item.grams or 0),
                     kcal_min=meal.kcal_min,
                     kcal_max=meal.kcal_max,
-                    protein_g=item.protein_g,
-                    fat_g=item.fat_g,
-                    carbs_g=item.carbs_g,
+                    protein_g=item.protein_g if item.protein_g is not None
+                    else getattr(only, "protein_g", None),
+                    fat_g=item.fat_g if item.fat_g is not None
+                    else getattr(only, "fat_g", None),
+                    carbs_g=item.carbs_g if item.carbs_g is not None
+                    else getattr(only, "carbs_g", None),
                     alcohol_g=None,
                     confidence=item.confidence,
                     model=meal.model,

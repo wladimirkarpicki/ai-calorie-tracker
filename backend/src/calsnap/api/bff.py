@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from calsnap.api.deps import repository_dependency
 from calsnap.bot.webappauth import InitDataError, check_webapp_signature
 from calsnap.core.limits import is_exhausted
+from calsnap.core.norm import ACTIVITY, GOAL_FACTOR
 from calsnap.db.repository import Repository
 from calsnap.payments.cryptomus import CryptomusError
 from calsnap.vision.google import load_key
@@ -32,6 +33,45 @@ NO_KEY_DETAIL = ("recognition needs GOOGLE_AI_STUDIO_KEY "
 
 def _has_recognition_key(settings) -> bool:
     return bool(settings.google_ai_studio_key or load_key())
+
+
+PROFILE_CHOICES = {
+    "sex": ("male", "female"),
+    "activity": tuple(ACTIVITY),
+    "goal": tuple(GOAL_FACTOR),
+}
+PROFILE_RANGES = {
+    "birth_year": (1925, 2015),
+    "height_cm": (80, 250),
+    "weight_kg": (30, 300),
+}
+
+
+def _clean_profile(payload: dict) -> dict:
+    """Только известные поля в допустимых пределах (как в core.norm)."""
+    clean: dict = {}
+    for key, choices in PROFILE_CHOICES.items():
+        if key in payload:
+            if payload[key] not in choices:
+                raise ValueError(key)
+            clean[key] = payload[key]
+    for key, (low, high) in PROFILE_RANGES.items():
+        if key in payload:
+            value = float(payload[key])
+            if not low <= value <= high:
+                raise ValueError(key)
+            clean[key] = value if key == "weight_kg" else int(value)
+    return clean
+
+
+def _lookup_product(lookup, barcode: str):
+    try:
+        product = lookup.lookup(barcode)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    if product is None:
+        raise HTTPException(status_code=404, detail="product not found")
+    return product
 
 
 class AuthUser(BaseModel):
@@ -117,7 +157,12 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
     async def update_profile(payload: dict,
                              user: AuthUser = Depends(auth),
                              repo: Repository = Depends(get_repo)) -> dict:
-        return await repo.update_profile_and_norm(user.id, payload, norms)
+        try:
+            clean = _clean_profile(payload)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400,
+                                detail="invalid profile value") from None
+        return await repo.update_profile_and_norm(user.id, clean, norms)
 
     @app.get("/api/quota")
     async def quota(user: AuthUser = Depends(auth),
@@ -311,10 +356,12 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         await _require_quota(repo, user.id)
         barcode = str(payload.get("barcode", ""))
         grams = payload.get("grams")
-        product = BarcodeLookup().lookup(barcode)
-        if product is None:
-            raise HTTPException(status_code=404, detail="product not found")
-        grams = float(grams) if grams else suggested_grams(product)
+        product = _lookup_product(BarcodeLookup(), barcode)
+        try:
+            grams = float(grams) if grams else suggested_grams(product)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400,
+                                detail="grams must be a number") from None
         meal_id = await _save_product_meal(repo, user.id, product, grams)
         await repo.session.commit()
         return {"meal_id": meal_id, "name": product.name,
@@ -380,9 +427,7 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         await _require_quota(repo, user.id)
         barcode = str(payload.get("barcode", ""))
         grams = payload.get("grams") or 100
-        product = BarcodeLookup().lookup(barcode)
-        if product is None:
-            raise HTTPException(status_code=404, detail="product not found")
+        product = _lookup_product(BarcodeLookup(), barcode)
         try:
             grams = float(grams)
         except (TypeError, ValueError):
