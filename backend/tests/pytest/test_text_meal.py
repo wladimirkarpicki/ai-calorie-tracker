@@ -68,7 +68,8 @@ async def test_text_english_system():
     digest = await parse_text_meal("I ate pilaf and salad", "en",
                                    http_post=post, api_key="k")
     assert digest.dish == "плов и салат"
-    assert post.calls[0]["payload"]["system_instruction"]["parts"][0]["text"].startswith(TEXT_SYSTEM_EN)
+    system = post.calls[0]["payload"]["system_instruction"]["parts"][0]["text"]
+    assert system.startswith(TEXT_SYSTEM_EN)
 
 
 async def test_text_no_json_raises_unavailable():

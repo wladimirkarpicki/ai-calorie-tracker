@@ -28,7 +28,6 @@ from calsnap.vision.chain import VisionUnavailableError
 from calsnap.vision.google import load_key
 from calsnap.vision.http import default_client
 
-
 logger = logging.getLogger(__name__)
 
 MAX_PHOTO_B64 = 8 * 1024 * 1024
