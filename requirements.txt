@@ -1,0 +1,10 @@
+# Runtime of the closed preview (api/index.py). Versions follow backend/pyproject.toml.
+fastapi==0.121.1
+sqlalchemy[asyncio]==2.0.44
+aiosqlite==0.21.0
+aiogram==3.31.0
+arq==0.26.3
+redis==5.2.1
+httpx==0.28.1
+pydantic==2.12.4
+Pillow==11.3.0

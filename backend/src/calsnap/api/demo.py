@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -131,10 +132,21 @@ def build_demo_app(database_url: str | None = None) -> FastAPI:
     factory = make_session_factory(engine)
     app = create_app(settings, factory)
 
-    @app.on_event("startup")
-    async def _prepare() -> None:
-        await init_db(engine)
-        await seed(factory)
+    # База готовится на первом запросе: serverless-рантайм не обязан
+    # вызывать startup.
+    lock = asyncio.Lock()
+    ready = False
+
+    @app.middleware("http")
+    async def _prepare(request, call_next):
+        nonlocal ready
+        if not ready:
+            async with lock:
+                if not ready:
+                    await init_db(engine)
+                    await seed(factory)
+                    ready = True
+        return await call_next(request)
 
     @app.get("/api/demo/session")
     async def demo_session() -> dict:
