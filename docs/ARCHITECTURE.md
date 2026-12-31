@@ -105,6 +105,6 @@ different instances.
   the test server if its secrets are set.
 - `cd-prod.yml`: manual start with confirmation.
 - `benchmark-vision.yml`: recognition accuracy run (`benchmark/`).
-- The backend image copies only `pyproject.toml` and `src`, so the
-  `alembic upgrade head` step in the deploy workflows needs the Alembic files
-  added to the image first.
+- The backend image includes `alembic.ini` and `migrations/`, so the deploy
+  workflows can run `alembic upgrade head` inside it. It does not include
+  `backend/prompts`, which photo and text recognition read.
