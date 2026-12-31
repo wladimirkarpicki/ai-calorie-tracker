@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+import base64
+
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel
 
@@ -19,6 +21,17 @@ from calsnap.bot.webappauth import InitDataError, check_webapp_signature
 from calsnap.core.limits import is_exhausted
 from calsnap.db.repository import Repository
 from calsnap.payments.cryptomus import CryptomusError
+from calsnap.vision.google import load_key
+from calsnap.vision.http import default_client
+
+
+MAX_PHOTO_B64 = 8 * 1024 * 1024
+NO_KEY_DETAIL = ("recognition needs GOOGLE_AI_STUDIO_KEY "
+                 "(a Google AI Studio API key)")
+
+
+def _has_recognition_key(settings) -> bool:
+    return bool(settings.google_ai_studio_key or load_key())
 
 
 class AuthUser(BaseModel):
@@ -231,6 +244,62 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
         return {"reference": reference, "outcome": outcome,
                 "status": "accepted" if accepted else "conflict"}
 
+    @app.get("/api/features")
+    async def features() -> dict:
+        """Что доступно в этой сборке: веб-интерфейс не обещает лишнего."""
+        return {"recognition": _has_recognition_key(settings)}
+
+    @app.post("/api/meals/photo")
+    async def meal_from_photo(payload: dict,
+                              user: AuthUser = Depends(auth),
+                              repo: Repository = Depends(get_repo)) -> dict:
+        """Фото (base64 JPEG/PNG) -> та же цепочка, что у бота -> дневник."""
+        await _require_quota(repo, user.id)
+        if not _has_recognition_key(settings):
+            raise HTTPException(status_code=503, detail=NO_KEY_DETAIL)
+        encoded = payload.get("image_b64")
+        if not isinstance(encoded, str) or not encoded:
+            raise HTTPException(status_code=400, detail="image_b64 is required")
+        if len(encoded) > MAX_PHOTO_B64:
+            raise HTTPException(status_code=413, detail="photo is too large")
+
+        from calsnap.core.digest import DigestError
+        from calsnap.vision.prompt import load_system_prompt
+        from calsnap.worker import _analyze_with_fallback, compress_jpeg
+
+        try:
+            image = compress_jpeg(base64.b64decode(encoded, validate=True))
+        except Exception:
+            raise HTTPException(status_code=400,
+                                detail="not a readable image") from None
+        try:
+            result = await _analyze_with_fallback(
+                image_bytes=image,
+                system_prompt=load_system_prompt(user.lang),
+                settings=settings,
+                http_client=default_client(),
+            )
+        except DigestError as exc:
+            raise HTTPException(status_code=422,
+                                detail=f"cannot read the photo: {exc.code}") from None
+        except Exception as exc:
+            raise HTTPException(status_code=502,
+                                detail="recognition failed, try again") from exc
+        meal_id = await repo.save_meal_from_digest(
+            user.id, result.digest, result.model,
+            drop_photo_immediately=True)
+        await repo.session.commit()
+        return {"meal_id": meal_id, "digest": _digest_dict(result.digest)}
+
+    @app.delete("/api/meals/{meal_id}")
+    async def meal_delete(meal_id: int,
+                          user: AuthUser = Depends(auth),
+                          repo: Repository = Depends(get_repo)) -> dict:
+        """Удаление приёма из дневника (только своего)."""
+        await repo.delete_meal(user.id, meal_id)
+        await repo.session.commit()
+        return await repo.today_payload(user.id, user.lang)
+
     @app.post("/api/meals/barcode")
     async def meal_from_barcode(payload: dict,
                                 user: AuthUser = Depends(auth),
@@ -267,8 +336,11 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
                 api_key=settings.google_ai_studio_key,
             )
         except Exception as exc:
+            if not _has_recognition_key(settings):
+                raise HTTPException(status_code=503,
+                                    detail=NO_KEY_DETAIL) from exc
             raise HTTPException(status_code=422,
-                                detail=f"cannot parse text: {exc}") from exc
+                                detail="cannot parse text, try rephrasing") from exc
         return {"digest": _digest_dict(digest)}
 
     @app.post("/api/meals/text/save")
@@ -287,8 +359,11 @@ def create_app(settings, session_factory, norms=None) -> FastAPI:
                 api_key=settings.google_ai_studio_key,
             )
         except Exception as exc:
+            if not _has_recognition_key(settings):
+                raise HTTPException(status_code=503,
+                                    detail=NO_KEY_DETAIL) from exc
             raise HTTPException(status_code=422,
-                                detail=f"cannot parse text: {exc}") from exc
+                                detail="cannot parse text, try rephrasing") from exc
         meal_id = await repo.save_meal_from_digest(
             user.id, digest, "text-chain", source_override="text")
         await repo.session.commit()

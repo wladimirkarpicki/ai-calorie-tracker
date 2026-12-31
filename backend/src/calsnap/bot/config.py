@@ -57,7 +57,9 @@ def load_settings() -> Settings:
     if not token:
         raise RuntimeError("BOT_TOKEN is required")
     api_key = os.getenv("OPENROUTER_API_KEY", "")
-    if not api_key:
+    # Ключ OpenRouter нужен только когда он выбран провайдером: боевой
+    # контур (Google AI Studio) без него не должен падать на старте.
+    if not api_key and os.getenv("VISION_PROVIDER", "google") == "openrouter":
         raise RuntimeError("OPENROUTER_API_KEY is required")
     return Settings(
         bot_token=token,
