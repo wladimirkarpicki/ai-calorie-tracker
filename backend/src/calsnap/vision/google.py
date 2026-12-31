@@ -41,15 +41,24 @@ class GoogleResult:
     latency: float
 
 
+# GAISK - основное имя; старое остаётся для уже настроенных стендов и CI.
+KEY_ENV_NAMES = ("GAISK", "GOOGLE_AI_STUDIO_KEY")
+
+
+def env_key() -> str:
+    """Ключ Google AI Studio из окружения процесса."""
+    return next((os.environ[n] for n in KEY_ENV_NAMES if os.environ.get(n)), "")
+
+
 def load_key() -> str:
-    key = os.getenv("GOOGLE_AI_STUDIO_KEY", "")
+    key = env_key()
     if not key:
         env = os.getenv("ENV_FILE") or str(
             _project_root() / ".env")
         try:
             if os.path.exists(env):
                 for line in open(env, encoding="utf-8").read().splitlines():
-                    if line.startswith("GOOGLE_AI_STUDIO_KEY="):
+                    if line.startswith(tuple(f"{n}=" for n in KEY_ENV_NAMES)):
                         return line.split("=", 1)[1].strip()
         except OSError:
             pass
@@ -83,7 +92,7 @@ class GoogleVisionClient:
                      max_tokens: int = 800) -> GoogleResult:
         """Текстовый разбор (без фото): тот же контракт дигеста."""
         if not self.api_key:
-            raise GoogleVisionError("GOOGLE_AI_STUDIO_KEY is not configured")
+            raise GoogleVisionError("GAISK is not configured")
         payload = {
             "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": [{
@@ -125,7 +134,7 @@ class GoogleVisionClient:
                 timeout: float = 120.0,
                 max_tokens: int = 800) -> GoogleResult:
         if not self.api_key:
-            raise GoogleVisionError("GOOGLE_AI_STUDIO_KEY is not configured")
+            raise GoogleVisionError("GAISK is not configured")
         payload = {
             "system_instruction": {"parts": [{"text": system_prompt}]},
             "contents": [{

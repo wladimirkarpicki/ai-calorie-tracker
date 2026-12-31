@@ -5,7 +5,7 @@
 Только для локальной проверки и закрытого превью. Боевое приложение
 собирает calsnap.api.main, где этого входа нет. initData подписывается
 случайным токеном процесса, который не совпадает ни с одним ботом.
-Ключ распознавания (GOOGLE_AI_STUDIO_KEY) берётся из окружения, если есть.
+Ключ распознавания (GAISK) берётся из окружения, если есть.
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ from calsnap.bot.config import Settings
 from calsnap.db.models import Meal, MealItem, User
 from calsnap.db.repository import Repository
 from calsnap.db.session import init_db, make_engine, make_session_factory
+from calsnap.vision.google import env_key
 
 DEMO_USER_ID = 1001
 DEMO_TZ = "Europe/Moscow"
@@ -125,7 +126,7 @@ def build_demo_app(database_url: str | None = None) -> FastAPI:
            or "sqlite+aiosqlite:////tmp/calsnap-demo.db")
     settings = Settings(
         bot_token=token, user_bot_token=token, openrouter_api_key="",
-        google_ai_studio_key=os.getenv("GOOGLE_AI_STUDIO_KEY", ""),
+        google_ai_studio_key=env_key(),
         database_url=url,
     )
     engine = make_engine(url)

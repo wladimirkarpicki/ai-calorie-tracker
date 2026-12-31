@@ -27,8 +27,7 @@ from calsnap.vision.http import default_client
 
 
 MAX_PHOTO_B64 = 8 * 1024 * 1024
-NO_KEY_DETAIL = ("recognition needs GOOGLE_AI_STUDIO_KEY "
-                 "(a Google AI Studio API key)")
+NO_KEY_DETAIL = "recognition needs GAISK (a Google AI Studio API key)"
 
 
 def _has_recognition_key(settings) -> bool:

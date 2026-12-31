@@ -64,7 +64,7 @@ export function AddMeal({
       />
       {needsKey ? (
         <p className="notice">
-          Recognition is off: the server has no Google AI Studio key (GOOGLE_AI_STUDIO_KEY).
+          Recognition is off: the server has no Google AI Studio key (GAISK).
         </p>
       ) : null}
       {mode === "photo" ? (

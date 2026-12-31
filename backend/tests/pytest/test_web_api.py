@@ -25,7 +25,8 @@ DIGEST = parse_digest({
 
 
 def _client(tmp_path, monkeypatch, key=""):
-    monkeypatch.setenv("GOOGLE_AI_STUDIO_KEY", key)
+    monkeypatch.delenv("GOOGLE_AI_STUDIO_KEY", raising=False)
+    monkeypatch.setenv("GAISK", key)
     monkeypatch.setenv("ENV_FILE", str(tmp_path / "absent.env"))
     app = demo.build_demo_app(f"sqlite+aiosqlite:///{tmp_path / 'demo.db'}")
     return TestClient(app)
@@ -73,7 +74,7 @@ def test_recognition_without_key_says_so(client):
                        ("/api/meals/photo", {"image_b64": "aGk="})):
         response = client.post(path, headers=head, json=body)
         assert response.status_code == 503
-        assert "GOOGLE_AI_STUDIO_KEY" in response.json()["detail"]
+        assert "GAISK" in response.json()["detail"]
 
 
 def test_photo_and_text_reach_the_diary(tmp_path, monkeypatch):
