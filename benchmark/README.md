@@ -1,125 +1,106 @@
-# Бенчмарк точности распознавания (vision)
+# Recognition accuracy benchmark (vision)
 
-Задача: измерить, насколько точно каждая модель цепочки (docs/15)
-считает калории и БЖУ по фото, и выбрать боевую конфигурацию.
+Goal: measure how accurately each model in the chain counts calories and macros
+from a photo, and choose the production configuration.
 
-## Как устроен стенд
+## Layout
 
 ```
 benchmark/
-  fixtures/            фото блюд (jpg), одно блюдо = один файл
-  fixtures/build_from_hf.py  сборка фикстур из открытого датасета
-  fixtures/manifest.jsonl    эталон: файл, вес, ккал, БЖУ, источник
-  accuracy.py          метрики абсолютной точности (чистые функции)
-  accuracy_report.py   живой прогон accuracy на провайдере Google
-  run.py               раннер цепочки OpenRouter (аварийный контур)
-  quality_report.py    качество ответа: valid rate, латентность, стабильность
-  results/             вывод: JSON по каждому прогону
-  manifest.jsonl       пример фикстуры с ручным эталоном
+  fixtures/                   dish photos (jpg), one dish per file
+  fixtures/build_from_hf.py   builds fixtures from an open dataset
+  fixtures/manifest.jsonl     reference: file, weight, kcal, macros, source
+  accuracy.py                 absolute accuracy metrics (pure functions)
+  accuracy_report.py          live accuracy run on the Google provider
+  run.py                      OpenRouter chain runner (fallback path)
+  quality_report.py           answer quality: valid rate, latency, stability
+  results/                    output: one JSON per run
+  manifest.example.jsonl      example fixture with a manual reference
 ```
 
-## Фикстуры с абсолютным эталоном (BLK-6)
+## Fixtures with an absolute reference
 
-Источник: `shalev396/calorie-lens-data` (зеркало Nutrition5k, Thames et
-al., CVPR 2021, CC BY 4.0) - фото блюд столовых Google снятых сверху,
-где вес каждого ингредиента взвешен на кухонных весах. Это позволяет
-мерить не "валидный JSON", а абсолютную ошибку kcal, граммов и БЖУ.
+Source: `shalev396/calorie-lens-data` (a mirror of Nutrition5k, Thames et al.,
+CVPR 2021, CC BY 4.0): top-down photos of Google cafeteria dishes where every
+ingredient was weighed on kitchen scales. This allows measuring the absolute
+error in kcal, grams and macros, not just "the JSON is valid".
 
 ```
 python benchmark/fixtures/build_from_hf.py --count 12 \
     --out benchmark/fixtures --cache-dir var/hf_cache --pace 1.5
 ```
 
-Доступ без ключей, публичный datasets-server. Стратегия (выверена
-пробниками 10.11.2026):
+No keys needed, it uses the public datasets-server. Strategy (checked with
+probes on 2026-11-10):
 
-- блюда: `filter` с числовым `where` по условиям отбора (443 кандидата,
-  5 страниц). Зеркало держит блюда в одном split "train": старого
-  пейджинга ("train", "test") нет, запрос несуществующего split даёт
-  500;
-- картинки: `rows` по overhead/{train,validation,test} с ранним выходом
-  по совпадению отобранных dish_id (строковые `where` и `search` на
-  items/overhead отдают 500/422/timeout - проверено);
-- кеш страниц в var/hf_cache (survive-rate-limit: повторный запуск
-  докачивает только недостающее), ретраи по 429/5xx с Retry-After и
-  бэкоффом до 80 с, пейсинг между запросами.
+- dishes: `filter` with a numeric `where` on the selection criteria (443
+  candidates, 5 pages). The mirror keeps dishes in a single "train" split;
+  asking for a split that does not exist returns 500;
+- images: `rows` over overhead/{train,validation,test}, stopping early once the
+  selected dish_id values are matched (string `where` and `search` on
+  items/overhead return 500/422/timeout);
+- pages are cached in var/hf_cache (a rerun downloads only what is missing),
+  with retries on 429/5xx using Retry-After and backoff up to 80 s, and pacing
+  between requests.
 
-Манифест (одна строка на блюдо):
+Manifest, one line per dish:
 
 ```json
 {"file":"n5k_dish_1561662216.jpg","dish_id":"dish_1561662216",
  "dish":"dish_1561662216","grams":193.0,"kcal":300.8,"protein_g":18.6,
  "fat_g":12.4,"carbs_g":28.2,"n_items":17,"license":"cc-by-4.0",
- "reference":"Nutrition5k (CC BY 4.0), вес по ингредиентам, kcal/macros
- по таблицам USDA","source":"huggingface:shalev396/calorie-lens-data"}
+ "reference":"Nutrition5k (CC BY 4.0), per-ingredient weight, kcal/macros from USDA tables",
+ "source":"huggingface:shalev396/calorie-lens-data"}
 ```
 
-Имена ингредиентов в метку не выводятся: доступными методами API
-строковая колонка dish_id не фильтруется (500/422), метрикам имена не
-нужны, dish_id даёт трассируемость. Перед сборкой проверь актуальность
-`license` (карточка датасета).
+Ingredient names are not included: the metrics do not need them and dish_id
+gives traceability. Check the `license` field on the dataset card before
+building.
 
-## Метрики абсолютной точности
+## Absolute accuracy metrics
 
 ```
 python benchmark/accuracy_report.py --lang ru
 ```
 
-Ключ: GOOGLE_AI_STUDIO_KEY (env или .env). Прогон: фото фикстур ->
-промпт из backend/prompts -> дигест модели -> сумма по компонентам
-(kcal компонента приоритетнее БЖУ компонента, иначе плотность 2.0
-kcal/g с честной пометкой метода) -> ошибки против эталона.
+Key: GAISK (env or .env). A run goes: fixture photo -> prompt from
+backend/prompts -> model digest -> sum over components (a component's kcal takes
+priority over its macros, otherwise a density of 2.0 kcal/g, with the method
+reported) -> errors against the reference.
 
-Печатает и пишет в results/accuracy-<stamp>.json: valid rate, MAE и
-MAPE kcal, bias, долю ответов в пределах 20%, MAE граммов и БЖУ (при
-покрытии), латентность p50/p95 и бейзлайн "всегда медиана" (improvement
-vs baseline). Тесты: backend/tests/pytest/test_accuracy.py (метрики) и
-test_accuracy_report.py (раннер, без сети), сборщик -
-test_build_fixtures.py.
+It prints and writes to results/accuracy-<stamp>.json: valid rate, kcal MAE and
+MAPE, bias, share of answers within 20%, grams and macro MAE (where covered),
+p50/p95 latency and an "always the median" baseline. Tests:
+backend/tests/pytest/test_accuracy.py (metrics), test_accuracy_report.py
+(runner, offline) and test_build_fixtures.py (builder).
 
-### Гео-блок Google (проверено 10.11.2026 из раунда)
+### Google geo restriction
 
-Сессия раунда уходит в сеть с белорусского IP (Lida, AS6697), и
-gemini-*-generateContent отвечает HTTP 400 FAILED_PRECONDITION
-"User location is not supported for the API use" на каждый запрос:
-все 12 фикстур ушли в invalid_record, живой прогон из раунда
-невозможен (артефакт: results/accuracy-20261110-050255.json). 06.11 тот
-же ключ с круглой сессии работал, значит гео-проверка зависит от
-исходящего IP, а не от ключа. Для боевого зрения это тот же вопрос, что
-BLK-5: если бэкенд стоит в РФ/BY, вызовы Gemini API из него тоже не
-пройдут - решение заказчику (BLK-13). Сам прогон: запустить из
-терминала заказчика (или CI вне РФ/BY) с ключом в .env, отчёт уйдёт в
-results/. Провайдеры для раундов: HF datasets-server (фикстуры) работает
-с любого IP, Cloudflare ждёт лицензию (BLK-1), OpenRouter и NVIDIA NIM
-без действующих ключей.
+The Gemini API refuses requests from some regions with HTTP 400
+FAILED_PRECONDITION "User location is not supported for the API use". The check
+depends on the outgoing IP, not on the key, so run the benchmark (or host the
+backend) somewhere the API is available, for example in CI.
 
-## Качество ответа (валидность, стабильность)
+## Answer quality (validity, stability)
 
 ```
 python benchmark/quality_report.py --runs 3
 ```
 
-Valid rate, латентность p50/p95 и стабильность ккал на одном фото.
+Valid rate, p50/p95 latency and kcal stability on the same photo.
 
-## Цепочка OpenRouter (аварийный контур)
+## OpenRouter chain (fallback path)
 
 ```
 export OPENROUTER_API_KEY=sk-or-...
 python benchmark/run.py --limit 15 --models all --out results/
 ```
 
-Боевой провайдер - Google AI Studio (gemini-3.5-flash-lite), OpenRouter
-оставлен аварийным контуром за VISION_PROVIDER=openrouter (docs/15).
+The production provider is Google AI Studio (gemini-3.5-flash-lite);
+OpenRouter stays as a fallback behind VISION_PROVIDER=openrouter.
 
-## Критерии выбора (docs/15)
+## Selection criteria
 
-- median |error| ккал: целевой ориентир - не хуже лидеров нищи
-  (NIH: занижение 250-345 ккал; Leam публикует медиану 12%);
-- rate валидных ответов >= 95%;
-- p95 latency <= 12 с (свободная очередь медленнее платной);
-- цена на запрос (пересчёт в рубль на активного пользователя).
-
-## Что публикуем
-
-Метрики идут в бота и на лендинг как "честная точность" (позиционирование
-по docs/01 и docs/13), плюс выбирается боевая цепочка и дефолтные лимиты.
+- median absolute kcal error: no worse than the leaders in the niche;
+- valid answer rate >= 95%;
+- p95 latency <= 12 s.

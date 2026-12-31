@@ -1,38 +1,38 @@
 # CalSnap Landing
 
-Статический лендинг бота CalSnap (Telegram-бот + Mini App).
-Без сборки: HTML + CSS + ванильный JS.
+Static landing page for the CalSnap bot (Telegram bot + Mini App).
+No build step: HTML, CSS and plain JavaScript.
 
-## Локальный запуск
+## Run locally
 
 ```
 python3 -m http.server 8080
 # http://localhost:8080
 ```
 
-## Деплой на Vercel
+## Deploy to Vercel
 
-Вариант 1: репозиторий на GitHub (рекомендуется)
+Option 1: a GitHub repository (recommended)
 
-1. Создать репозиторий `calsnap-landing` и запушить эту папку.
-2. На vercel.com: Add New Project -> Import Git Repository (Vercel
-   сам определит статику, build не нужен).
-3. Production Branch: main. Каждый пуш в main = автодеплой.
+1. Create a `calsnap-landing` repository and push this folder.
+2. On vercel.com: Add New Project -> Import Git Repository (Vercel detects a
+   static site, no build needed).
+3. Production Branch: main. Every push to main deploys automatically.
 
-Вариант 2: CLI
+Option 2: CLI
 
 ```
 vercel login
 vercel --prod
 ```
 
-## Команда
+## Commands
 
 ```
-npx vercel --version      # проверка CLI
-npx vercel login          # авторизация
-npx vercel --prod         # деплой
+npx vercel --version      # check the CLI
+npx vercel login          # sign in
+npx vercel --prod         # deploy
 ```
 
-Токен для CI: создать на vercel.com/account/tokens (VERCEL_TOKEN),
-тогда деплой возможен без интерактивного входа.
+Token for CI: create it at vercel.com/account/tokens (VERCEL_TOKEN) to deploy
+without an interactive sign-in.
