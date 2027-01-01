@@ -16,7 +16,7 @@ from arq import cron as arq_cron
 from arq.connections import RedisSettings
 
 from calsnap.bot.config import load_settings
-from calsnap.payments.reconcile import reconcile_loop, reconcile_once
+from calsnap.payments.reconcile import purge_photos_once, reconcile_loop, reconcile_once
 from calsnap.reminders_job import reminders_job
 from calsnap.worker import analyze_photo, analyze_voice
 
@@ -89,12 +89,7 @@ async def shutdown(ctx) -> None:
 async def reconcile_job(ctx) -> dict:
     """Cron: сверка платежей + очистка просроченных ссылок на фото."""
     stats = await reconcile_once(ctx["factory"])
-    async with ctx["factory"]() as repo:
-        purged = await repo.purge_expired_photos()
-        await repo.session.commit()
-    if purged:
-        logger.info("photo links purged: %s", purged)
-    stats["photos_purged"] = purged
+    stats["photos_purged"] = await purge_photos_once(ctx["factory"])
     return stats
 
 

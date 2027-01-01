@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -33,7 +35,7 @@ async def repo():
 async def test_advice_empty_day(repo):
     await repo.set_profile(31, sex="male", age=30, height_cm=180,
                            weight_kg=80, activity="sedentary",
-                           goal="weight_loss", birth_year=1996)
+                           goal="weight_loss", birth_year=date.today().year - 30)
     payload = await repo.advice_payload(31, "ru")
     codes = [a["code"] for a in payload["advice"]]
     assert "empty_day" in codes
@@ -43,7 +45,7 @@ async def test_advice_empty_day(repo):
 async def test_advice_after_meal(repo):
     await repo.set_profile(32, sex="female", age=35, height_cm=165,
                            weight_kg=65, activity="light",
-                           goal="maintain", birth_year=1991)
+                           goal="maintain", birth_year=date.today().year - 35)
     await repo.save_meal_from_digest(32, parse_digest(GOOD_DIGEST), "t:free")
     payload = await repo.advice_payload(32, "ru")
     assert payload["eaten"] > 0

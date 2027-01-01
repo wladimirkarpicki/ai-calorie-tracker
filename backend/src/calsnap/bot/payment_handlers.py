@@ -105,11 +105,11 @@ def build_payment_router(settings: Settings, service_factory) -> Router:
                 provider_charge_id=payment.telegram_payment_charge_id,
                 payload={"total_amount": payment.total_amount},
             ))
-        if result in ("paid", "duplicate"):
-            await message.answer("Pro активирован. Спасибо!")
-        else:
-            await message.answer("Платёж получен, но не распознан. "
-                                 "Напиши в поддержку /paysupport.")
+        lang = i18n.normalize(
+            message.from_user.language_code if message.from_user else None)
+        key = ("payment_done" if result in ("paid", "duplicate")
+               else "payment_unknown")
+        await message.answer(i18n.t(lang, key))
 
     return router
 

@@ -136,16 +136,25 @@ async def reconcile_once(factory: async_sessionmaker) -> dict:
     return stats.as_dict()
 
 
+async def purge_photos_once(factory: async_sessionmaker) -> int:
+    """Снимает просроченные ссылки на фото. Возвращает их число.
+
+    Фабрика отдаёт AsyncSession, а очистка живёт в Repository.
+    """
+    async with factory() as session:
+        purged = await Repository(session).purge_expired_photos()
+        await session.commit()
+    if purged:
+        logger.info("photo links purged: %s", purged)
+    return purged
+
+
 async def reconcile_loop(factory: async_sessionmaker) -> None:
     """Фоновый цикл: сверка платежей + очистка просроченных фото."""
     while True:
         try:
             await reconcile_once(factory)
-            async with factory() as repo:
-                purged = await repo.purge_expired_photos()
-                await repo.session.commit()
-            if purged:
-                logger.info("photo links purged: %s", purged)
+            await purge_photos_once(factory)
         except Exception as exc:  # цикл не должен умирать
             logger.warning("reconcile loop error: %s", exc)
         await asyncio.sleep(RECONCILE_INTERVAL_SECONDS)
