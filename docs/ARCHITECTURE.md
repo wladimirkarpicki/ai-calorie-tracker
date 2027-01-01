@@ -2,7 +2,7 @@
 
 AI Calorie Tracker (package name `calsnap`) keeps a food diary and estimates
 calories and macros from a photo, a voice note, a text description or a
-barcode. This page describes the code on the `main` branch as of 2026-12-31.
+barcode. This page describes the code on the `main` branch as of 2027-01-01.
 
 ## Components
 
@@ -102,7 +102,8 @@ different instances.
 - `ci.yml`: on pushes to `main` and `dev` and on pull requests: ruff, unit and
   async tests, code gates, Mini App build.
 - `cd-test.yml`: on pushes to `dev`: builds the image into GHCR and deploys to
-  the test server if its secrets are set.
+  the test server if its secrets are set. They are not set yet, so the deploy
+  step is skipped.
 - `cd-prod.yml`: manual start with confirmation.
 - `benchmark-vision.yml`: recognition accuracy run (`benchmark/`).
 - The backend image includes `alembic.ini`, `migrations/` and `prompts/`, so
