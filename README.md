@@ -5,6 +5,14 @@
 
 ## Interface
 
+The bot in Telegram: a meal estimated from a photo, and the profile, the day's
+total and the menu.
+
+<p align="center">
+  <img src="docs/screenshots/telegram-photo.jpg" width="49%" alt="Telegram bot estimates calories and macros from a photo of a plate">
+  <img src="docs/screenshots/telegram-menu.jpg" width="49%" alt="Telegram bot shows the profile, the day's total and the menu">
+</p>
+
 <p align="center">
   <img src="docs/screenshots/dashboard-dark.png" width="49%" alt="AI Calorie Tracker dashboard, dark theme">
   <img src="docs/screenshots/dashboard-light.png" width="49%" alt="AI Calorie Tracker dashboard, light theme">
