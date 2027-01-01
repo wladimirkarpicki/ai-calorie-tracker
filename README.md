@@ -1,7 +1,7 @@
 # AI Calorie Tracker: a Telegram bot that counts calories from a photo
 
 > Status: MVP feature-complete (2026-11-06), post-MVP stabilisation in progress.
-> Last updated: 2026-12-31.
+> Last updated: 2027-01-01.
 
 ## Interface
 
@@ -18,7 +18,7 @@ total and the menu.
   <img src="docs/screenshots/dashboard-light.png" width="49%" alt="AI Calorie Tracker dashboard, light theme">
 </p>
 
-A web dashboard with sample data. It lives on the `main` branch; how to run it:
+A web dashboard with sample data. How to run it:
 [web/README.md](https://github.com/wladimirkarpicki/ai-calorie-tracker/blob/main/web/README.md).
 
 ## What it is
@@ -58,13 +58,15 @@ docker-compose.yml  bot, worker, api, postgres, redis, nginx
 
 ## Environments and CI/CD
 
-- Branch `dev` -> test environment (`cd-test.yml`): automatic build and deploy,
-  ports 180/8081.
+- Branch `dev` -> test environment (`cd-test.yml`): every push builds the image
+  and deploys it to the test server, ports 180/8081.
 - Branch `main`: CI runs on every push. Production (`cd-prod.yml`) is started
   only by hand, with a confirmation, port 80.
 - Images go to GHCR: `ghcr.io/<repo>/backend:<tag>`. Deployment is rsync +
   `docker compose -f docker-compose.yml -f docker-compose.<env>.yml up -d`,
   with server access through the `TEST_DEPLOY_*` and `PROD_DEPLOY_*` secrets.
+- No server is connected yet: these secrets are not set, so the test deploy step
+  is skipped and the bot runs locally through Docker Compose.
 - Vision benchmark: `benchmark/` (fixtures, manifest, `run.py`).
 - The Mini App builds into `miniapp/dist` and is served by nginx
   (`deploy/nginx.conf`).

@@ -1,5 +1,8 @@
-# Тестовый стенд: копии с суффиксом -test, порты 180/8081/5433/6380,
-# тестовый бот-токен и отдельный том БД. Поднимается:
+# Тестовый стенд из предсобранных образов GHCR (IMAGE_TAG): копии с
+# суффиксом -test, порты 180/8081/5433/6380,
+# тестовый бот-токен и отдельный том БД. Нужен Docker Compose 2.24.4+
+# (!reset, !override: иначе сборка и порт 80 приходят из базового файла).
+# Поднимается:
 #   IMAGE_TAG=test-xxx docker compose -f docker-compose.yml -f docker-compose.test.yml up -d
 
 services:
@@ -19,20 +22,24 @@ services:
 
   bot:
     container_name: calsnap-bot-test
-    build: null
+    image: ghcr.io/${GITHUB_REPOSITORY:-wladimirkarpicki/ai-calorie-tracker}/backend:${IMAGE_TAG:?IMAGE_TAG required}
+    build: !reset null
 
   worker:
     container_name: calsnap-worker-test
-    build: null
+    image: ghcr.io/${GITHUB_REPOSITORY:-wladimirkarpicki/ai-calorie-tracker}/backend:${IMAGE_TAG:?IMAGE_TAG required}
+    build: !reset null
 
   api:
     container_name: calsnap-api-test
+    image: ghcr.io/${GITHUB_REPOSITORY:-wladimirkarpicki/ai-calorie-tracker}/backend:${IMAGE_TAG:?IMAGE_TAG required}
+    build: !reset null
     ports:
       - "8081:8080"
 
   nginx:
     container_name: calsnap-nginx-test
-    ports:
+    ports: !override
       - "180:80"
 
 volumes:
