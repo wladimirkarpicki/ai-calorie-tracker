@@ -23,6 +23,7 @@ from aiogram.types import (
 
 from calsnap.bot import i18n
 from calsnap.bot.config import Settings
+from calsnap.bot.format import render_profile, render_stats
 from calsnap.core.digest import DigestError
 from calsnap.core.limits import is_exhausted
 
@@ -211,7 +212,7 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
                                   show_alert=True)
                 return
             await repo.session.commit()
-            text = await repo.render_today(user_id, lang)
+            text = await repo.render_today(user_id, lang, saved=True)
         await call.answer()
         await call.message.edit_reply_markup(None)
         await call.message.answer(text)
@@ -275,6 +276,31 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
             text = await repo.render_today(message.from_user.id, lang)
         await message.answer(text, reply_markup=main_keyboard(lang))
 
+    @router.message(Command("stats"))
+    @router.message(F.text.in_(i18n_texts(("menu_stats",))))
+    async def cmd_stats(message: Message) -> None:
+        async with repo_factory() as repo:
+            lang = await repo.lang_of(message.from_user.id)
+            payload = await repo.stats_payload(message.from_user.id, "month",
+                                               lang)
+        await message.answer(render_stats(payload, lang))
+
+    @router.message(Command("profile"))
+    @router.message(F.text.in_(i18n_texts(("menu_profile",))))
+    async def cmd_profile(message: Message) -> None:
+        async with repo_factory() as repo:
+            lang = await repo.lang_of(message.from_user.id)
+            payload = await repo.profile_payload(message.from_user.id, lang)
+        await message.answer(render_profile(payload, lang))
+
+    @router.message(F.text.in_(i18n_texts(("not_now",))))
+    async def cmd_not_now(message: Message) -> None:
+        """Отказ от Pro: без хендлера "Не сейчас" уходило в разбор еды."""
+        async with repo_factory() as repo:
+            lang = await repo.lang_of(message.from_user.id)
+        await message.answer(i18n.t(lang, "not_now_done"),
+                             reply_markup=main_keyboard(lang))
+
     @router.message(Command("week"))
     @router.message(F.text.in_(i18n_texts(("menu_week",))))
     async def cmd_week_btn(message: Message) -> None:
@@ -298,7 +324,7 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
              f"{payload['protein_goal_g']:g} g"),
             (f"Лучшая серия: {payload['best_streak']} дн."
              if lang == "ru" else
-             f"Best streak: {payload['best_streak']} days"),
+             f"Best streak, days: {payload['best_streak']}"),
         ]
         for task in payload["tasks"]:
             lines.append(f"- {task['text']}")
@@ -346,7 +372,8 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
         async with repo_factory() as repo:
             await repo.confirm_last_meal(call.from_user.id)
             lang = await repo.lang_of(call.from_user.id)
-            text = await repo.render_today(call.from_user.id, lang)
+            text = await repo.render_today(call.from_user.id, lang,
+                                           saved=True)
         await call.answer()
         await call.message.answer(text)
 

@@ -413,7 +413,8 @@ class Repository:
         rollup.carbs_g = summary.carbs_g
         await self.session.flush()
 
-    async def render_today(self, user_id: int, lang: str) -> str:
+    async def render_today(self, user_id: int, lang: str,
+                           saved: bool = False) -> str:
         from calsnap.bot.format import render_day
         user = await self.get_or_create_user(user_id)
         meals = await self._day_meals(user, self._today(user))
@@ -423,7 +424,7 @@ class Repository:
                     m.fat_g or Decimal(0),
                     m.carbs_g or Decimal(0),
                     m.alcohol_g or Decimal(0)) for m in meals])
-        return render_day(p, lang)
+        return render_day(p, lang, saved=saved)
 
     async def render_pending_meal(self, user_id: int, lang: str) -> str:
         meal = await self._last_meal(user_id)
@@ -974,7 +975,7 @@ class Repository:
                     meal_type=meal.meal_type,
                     source=meal.source,
                     status=meal.status,
-                    dish="блюдо",
+                    dish="meal" if user.lang == "en" else "блюдо",
                     grams=0,
                     kcal_min=meal.kcal_min,
                     kcal_max=meal.kcal_max,

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -10,7 +12,10 @@ from calsnap.db.repository import Repository
 
 PROFILE = {
     "sex": "male", "age": 30, "height_cm": 180, "weight_kg": 80,
-    "activity": "sedentary", "goal": "weight_loss", "birth_year": 1996,
+    "activity": "sedentary", "goal": "weight_loss",
+    # Возраст в коде считается от текущего года: фиксированный год
+    # рождения ломал ожидаемую норму каждое 1 января.
+    "birth_year": date.today().year - 30,
 }
 
 

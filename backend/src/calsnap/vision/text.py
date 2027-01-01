@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from calsnap.core.digest import Digest, DigestError
 from calsnap.vision.chain import VisionUnavailableError
-from calsnap.vision.prompt import load_schema
+from calsnap.vision.prompt import ENGLISH_ONLY, load_schema
 
 TEXT_SYSTEM_RU = (
     "Ты нутрициолог-аналитик. Пользователь описывает еду текстом. "
@@ -30,7 +30,8 @@ TEXT_SYSTEM_EN = (
     "sauces, alcohol) as separate components. Alcohol goes to "
     "alcohol_grams. Reply with a JSON OBJECT only, same schema: dish, "
     "total_grams, confidence, items, alcohol_grams, range_pct, "
-    "portion_note. No markdown fences, no object-detection markup."
+    "portion_note. No markdown fences, no object-detection markup. "
+    + ENGLISH_ONLY
 )
 
 # Тот же порядок, что в worker._analyze_with_fallback: primary-модель

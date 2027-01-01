@@ -11,15 +11,13 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 import pytest
-from aiogram import Bot, Dispatcher
-from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram import Bot
 from aiogram.methods.base import TelegramMethod
 from aiogram.types import CallbackQuery, Chat, Message, Update, User
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from calsnap.bot.config import Settings
-from calsnap.bot.handlers import build_router
-from calsnap.bot.onboarding import build_onboarding_router
+from calsnap.bot_main import build_dispatcher
 from calsnap.core.digest import parse_digest
 from calsnap.db.models import Base
 from calsnap.db.repository import Repository
@@ -119,11 +117,10 @@ async def stack():
     settings = Settings(bot_token="123456:AAHfake", openrouter_api_key="k",
                         database_url="sqlite+aiosqlite:///:memory:",
                         redis_url="redis://localhost:6379/0")
-    dp = Dispatcher(storage=MemoryStorage())
     queue = FakeQueue()
-    # онбординг идёт первым: он владеет /start и состояниями
-    dp.include_router(build_onboarding_router(settings, repo_factory))
-    dp.include_router(build_router(settings, queue, repo_factory))
+    # Настоящая сборка из bot_main: своя сборка в тесте скрывала, что
+    # /start и /weight не подключены к запускаемому боту.
+    dp = build_dispatcher(settings, repo_factory, queue)
     yield dp, queue, repo_factory
     await engine.dispose()
 
@@ -137,6 +134,15 @@ async def test_start_sends_onboarding(stack):
                                      message=make_message(text="/start")))
     texts = bot.last_texts()
     assert any("Какая у тебя цель" in text for text in texts)
+
+
+@pytest.mark.asyncio
+async def test_weight_command_is_handled(stack):
+    dp, _, _ = stack
+    bot = StubBot()
+    await dp.feed_update(bot, Update(update_id=1,
+                                     message=make_message(text="/weight")))
+    assert any("/weight 82.5" in text for text in bot.last_texts())
 
 
 @pytest.mark.asyncio
