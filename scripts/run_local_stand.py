@@ -145,9 +145,7 @@ async def main() -> int:
     from calsnap.bot_main import build_dispatcher
     from calsnap.bot.config import load_settings
     from calsnap.bot.meal_handlers import build_meal_router
-    from calsnap.bot.onboarding import build_onboarding_router
     from calsnap.bot.payment_handlers import build_payment_router
-    from calsnap.bot.weight_handlers import build_weight_router
     from calsnap.db.models import Base
     from calsnap.db.repository import Repository
     from calsnap.db.session import make_session_factory
@@ -177,7 +175,6 @@ async def main() -> int:
 
     dp = build_dispatcher(settings, repo_factory, queue)
     # онбординг ПЕРВЫМ: перехватывает состояния до meal-роутера
-    dp.include_router(build_onboarding_router(settings, repo_factory))
 
     @asynccontextmanager
     async def payment_service_factory():
@@ -186,7 +183,6 @@ async def main() -> int:
             await session.commit()
 
     dp.include_router(build_payment_router(settings, payment_service_factory))
-    dp.include_router(build_weight_router(repo_factory))
     dp.include_router(build_meal_router(settings, repo_factory,
                                         default_client()))
 

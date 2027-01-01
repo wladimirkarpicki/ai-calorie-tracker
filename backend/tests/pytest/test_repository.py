@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from calsnap.core.digest import parse_digest
@@ -44,7 +46,7 @@ async def repo():
 async def test_profile_and_norm(repo):
     user = await repo.set_profile(
         1, sex="male", age=30, height_cm=180, weight_kg=80,
-        activity="sedentary", goal="weight_loss", birth_year=1996,
+        activity="sedentary", goal="weight_loss", birth_year=date.today().year - 30,
     )
     assert user.norm_kcal == 1816
     payload = await repo.profile_payload(1, "ru")

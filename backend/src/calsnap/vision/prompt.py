@@ -11,6 +11,11 @@ from pathlib import Path
 PROMPTS_DIR = Path(__file__).resolve().parents[3] / "prompts"
 DEFAULT_PROMPT = "food_photo_v1_ru.md"
 
+# Подсказка к фото и само описание еды бывают на русском: без явного
+# правила модель отвечает EN-пользователю русскими названиями.
+ENGLISH_ONLY = ("Write dish, item names and portion_note in English, "
+                "whatever language the input is in.")
+
 
 def _prompt_file(lang: str = "ru") -> Path:
     name = DEFAULT_PROMPT if lang != "en" else "food_photo_v1_en.md"
@@ -28,6 +33,8 @@ def load_system_prompt(lang: str = "ru") -> str:
     text = _prompt_file(lang).read_text(encoding="utf-8")
     head = text.split("[SCHEMA]", 1)[0].split("[SYSTEM]", 1)[1].strip()
     schema = text.split("[SCHEMA]", 1)[1].split("[EXAMPLES]", 1)[0].strip()
+    if lang == "en":
+        return f"{head}\n{ENGLISH_ONLY}\n\nResponse schema:\n{schema}"
     return f"{head}\n\nСхема ответа:\n{schema}"
 
 

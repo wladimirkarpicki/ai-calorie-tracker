@@ -13,7 +13,9 @@ from arq.connections import RedisSettings
 from calsnap.bot.config import load_settings
 from calsnap.bot.handlers import build_router
 from calsnap.bot.meal_handlers import build_meal_router
+from calsnap.bot.onboarding import build_onboarding_router
 from calsnap.bot.payment_handlers import build_payment_router
+from calsnap.bot.weight_handlers import build_weight_router
 from calsnap.db.repository import Repository
 from calsnap.db.session import init_db, make_engine, make_session_factory
 from calsnap.payments.service import default_service
@@ -33,7 +35,11 @@ def build_dispatcher(settings, repo_factory, queue) -> Dispatcher:
     # Пользовательский процесс: админ-команды едут на том же боте, если
     # ADMIN_BOT_TOKEN не задан (гость по ADMIN_IDS), иначе - отдельный
     # процесс с bot_role=admin.
+    # Онбординг идёт первым: он владеет /start и своими состояниями, иначе
+    # кнопки настройки уходят в разбор еды.
+    dp.include_router(build_onboarding_router(settings, repo_factory))
     dp.include_router(build_router(settings, queue, repo_factory))
+    dp.include_router(build_weight_router(repo_factory))
     if not settings.admin_bot_token:
         from calsnap.bot.admin_handlers import build_admin_router
 

@@ -50,10 +50,13 @@ def render_meal_card(digest: Digest, macros: MacrosOut, lang: str) -> str:
     return text
 
 
-def render_day(progress: DayProgress, lang: str) -> str:
+def render_day(progress: DayProgress, lang: str,
+               saved: bool = False) -> str:
+    """saved: сводка идёт ответом на запись приёма, а не на просмотр дня."""
     from calsnap.bot import i18n
     s = progress.summary
-    return i18n.fmt(
+    prefix = i18n.t(lang, "day_saved") if saved else ""
+    return prefix + i18n.fmt(
         lang,
         "day_summary",
         eaten=progress.eaten,
@@ -64,3 +67,48 @@ def render_day(progress: DayProgress, lang: str) -> str:
         carbs=int(round(float(s.carbs_g))),
         left=progress.left,
     )
+
+
+GOAL_KEYS = {
+    "weight_loss": "onboarding_goal_loss",
+    "maintain": "onboarding_goal_keep",
+    "mass": "onboarding_goal_mass",
+}
+
+
+def render_stats(payload: dict, lang: str) -> str:
+    """Сводка за период из stats_payload.
+
+    Среднее считаем по дням с записями: avg_kcal из payload делит на все
+    дни периода, и у нового пользователя выходит почти ноль.
+    """
+    from calsnap.bot import i18n
+    bars = payload["bars"]
+    logged = [bar["kcal"] for bar in bars if bar["kcal"] > 0]
+    if not logged:
+        return i18n.fmt(lang, "stats_empty", days=len(bars))
+    lines = [i18n.fmt(
+        lang, "stats_summary", days=len(bars),
+        avg=round(sum(logged) / len(logged)), norm=payload["norm_kcal"],
+        logged=len(logged), in_goal=payload["days_in_goal"],
+        streak=payload["streak"])]
+    top = sorted(payload["top"], key=lambda row: -row["kcal"])[:3]
+    if top:
+        lines.append(i18n.t(lang, "stats_top"))
+        lines.extend(i18n.fmt(lang, "stats_top_row", dish=row["dish"],
+                              kcal=round(row["kcal"])) for row in top)
+    return "\n".join(lines)
+
+
+def render_profile(payload: dict, lang: str) -> str:
+    """Карточка профиля из profile_payload."""
+    from calsnap.bot import i18n
+    weight = payload["weight_kg"]
+    return i18n.fmt(
+        lang, "profile_card",
+        goal=i18n.t(lang, GOAL_KEYS[payload["goal"]]),
+        activity=i18n.t(lang, f"activity_{payload['activity']}"),
+        weight=(i18n.fmt(lang, "profile_weight", kg=weight) if weight
+                else i18n.t(lang, "profile_weight_unknown")),
+        norm=payload["norm_kcal"],
+        tariff=payload["tariff"].capitalize())

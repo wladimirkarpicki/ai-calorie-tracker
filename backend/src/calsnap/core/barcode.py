@@ -53,6 +53,11 @@ def normalize_barcode(raw: str) -> str:
     return digits
 
 
+# Имя, когда база не знает названия; бот показывает его на языке
+# пользователя (i18n product_unnamed)
+UNNAMED = "продукт"
+
+
 def parse_off_product(barcode: str, payload: dict) -> Product | None:
     product = (payload or {}).get("product") or {}
     nutriments = product.get("nutriments") or {}
@@ -64,7 +69,7 @@ def parse_off_product(barcode: str, payload: dict) -> Product | None:
         return None
     return Product(
         barcode=barcode,
-        name=product.get("product_name") or "продукт",
+        name=product.get("product_name") or UNNAMED,
         brand=product.get("brands") or "",
         kcal_100g=float(kcal or 0),
         protein_100g=float(nutriments.get("proteins_100g") or 0),
@@ -82,7 +87,7 @@ def parse_perekus_product(barcode: str, payload: dict) -> Product | None:
         return None
     return Product(
         barcode=barcode,
-        name=item.get("name") or "продукт",
+        name=item.get("name") or UNNAMED,
         brand=item.get("brand") or "",
         kcal_100g=float(kcal),
         protein_100g=float(item.get("protein") or 0),

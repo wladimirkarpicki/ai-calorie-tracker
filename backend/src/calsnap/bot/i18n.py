@@ -77,8 +77,31 @@ RU = {
     "text_parse_error": (
         "Не разобрал текст. Опиши блюда проще или пришли фото."
     ),
-    "meal_saved_diary": "Записисал в дневник.",
+    "meal_saved_diary": "Записал в дневник.",
     "save_grams": "Записать {g:.0f} г",
+    "text_meal_card": (
+        "{dish}\n"
+        "Оценка: {kcal_min}-{kcal_max} ккал "
+        "(по описанию, порция около {grams:.0f} г)"
+    ),
+    "text_edit_hint": (
+        "Напиши уточнение, например: 'плов 250 г, салат 150 г'."
+    ),
+    "product_card": (
+        "{name}\n"
+        "Бренд: {brand}\n"
+        "{kcal:.0f} ккал на {grams:.0f} г "
+        "(на 100 г: {kcal_100g:.0f} ккал)\n"
+        "Белки {protein:.1f} г | Жиры {fat:.1f} г | "
+        "Углеводы {carbs:.1f} г\n"
+        "Источник: {source}"
+    ),
+    "product_unnamed": "продукт",
+    "product_gone": "Продукт не найден",
+    "payment_done": "Pro активирован. Спасибо!",
+    "payment_unknown": (
+        "Платёж получен, но не распознан. Напиши в поддержку /paysupport."
+    ),
     "photo_blurry": (
         "Плохо видно блюдо. Пересними при дневном свете и добавь "
         "референс (ложку) для оценки порции."
@@ -115,7 +138,7 @@ RU = {
     "edit_no_cheese": "Без сыра",
     "edit_phrase": "Написать фразой",
     "day_summary": (
-        "Записала. Сегодня:\n"
+        "Сегодня:\n"
         "Съедено {eaten} из {norm} ккал ({pct}%)\n"
         "Белки {protein} г | Жиры {fat} г | Углеводы {carbs} г\n"
         "Осталось {left} ккал."
@@ -128,6 +151,27 @@ RU = {
     "pro_month": "Pro за 199 ₽",
     "pro_year": "Pro за 1 490 ₽",
     "not_now": "Не сейчас",
+    "not_now_done": "Хорошо, остаёмся на бесплатном тарифе.",
+    "day_saved": "Записал.\n",
+    "stats_summary": (
+        "За {days} дней:\n"
+        "В среднем {avg} ккал за день с записями, норма {norm}\n"
+        "Дней с записями: {logged}, в цели: {in_goal}\n"
+        "Лучшая серия, дней: {streak}"
+    ),
+    "stats_top": "Больше всего калорий:",
+    "stats_top_row": "- {dish}: {kcal} ккал",
+    "stats_empty": "За {days} дней записей нет. Пришли фото еды.",
+    "profile_card": (
+        "Цель: {goal}\n"
+        "Активность: {activity}\n"
+        "Вес: {weight}\n"
+        "Норма: {norm} ккал в день\n"
+        "Тариф: {tariff}\n\n"
+        "Изменить данные: /start"
+    ),
+    "profile_weight": "{kg:.1f} кг",
+    "profile_weight_unknown": "не указан",
     "paywall_price_before": (
         "Цена до оплаты: 199 ₽/мес или 1 490 ₽/год. Триала с молчаливым "
         "списанием нет. Поддержка и возвраты: /paysupport."
@@ -292,6 +336,29 @@ EN = {
     ),
     "meal_saved_diary": "Saved to the diary.",
     "save_grams": "Save {g:.0f} g",
+    "text_meal_card": (
+        "{dish}\n"
+        "Estimate: {kcal_min}-{kcal_max} kcal "
+        "(from the description, portion about {grams:.0f} g)"
+    ),
+    "text_edit_hint": (
+        "Write a correction, for example: 'pilaf 250 g, salad 150 g'."
+    ),
+    "product_card": (
+        "{name}\n"
+        "Brand: {brand}\n"
+        "{kcal:.0f} kcal per {grams:.0f} g "
+        "(per 100 g: {kcal_100g:.0f} kcal)\n"
+        "Protein {protein:.1f} g | Fat {fat:.1f} g | "
+        "Carbs {carbs:.1f} g\n"
+        "Source: {source}"
+    ),
+    "product_unnamed": "product",
+    "product_gone": "Product not found",
+    "payment_done": "Pro is active. Thank you!",
+    "payment_unknown": (
+        "Payment received but not recognised. Contact support: /paysupport."
+    ),
     "photo_blurry": (
         "The dish is not visible well. Retake in daylight and add a "
         "reference (spoon) for the portion estimate."
@@ -329,7 +396,7 @@ EN = {
     "edit_no_cheese": "No cheese",
     "edit_phrase": "Write a phrase",
     "day_summary": (
-        "Saved. Today:\n"
+        "Today:\n"
         "Eaten {eaten} of {norm} kcal ({pct}%)\n"
         "Protein {protein} g | Fat {fat} g | Carbs {carbs} g\n"
         "Left {left} kcal."
@@ -342,6 +409,27 @@ EN = {
     "pro_month": "Pro for $2.99",
     "pro_year": "Pro for $19.99",
     "not_now": "Not now",
+    "not_now_done": "OK, staying on the free plan.",
+    "day_saved": "Saved.\n",
+    "stats_summary": (
+        "Last {days} days:\n"
+        "Average {avg} kcal per logged day, norm {norm}\n"
+        "Logged days: {logged}, in goal: {in_goal}\n"
+        "Best streak, days: {streak}"
+    ),
+    "stats_top": "Most calories from:",
+    "stats_top_row": "- {dish}: {kcal} kcal",
+    "stats_empty": "No entries in the last {days} days. Send a food photo.",
+    "profile_card": (
+        "Goal: {goal}\n"
+        "Activity: {activity}\n"
+        "Weight: {weight}\n"
+        "Norm: {norm} kcal per day\n"
+        "Plan: {tariff}\n\n"
+        "Change your details: /start"
+    ),
+    "profile_weight": "{kg:.1f} kg",
+    "profile_weight_unknown": "not set",
     "paywall_price_before": (
         "Price before payment: $2.99/month or $19.99/year. No trial with "
         "silent charge. Support and refunds: /paysupport."
