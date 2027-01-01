@@ -14,15 +14,15 @@ services:
     restart: always
 
   bot:
-    image: ghcr.io/${GITHUB_REPOSITORY:-calsnap}/backend:${IMAGE_TAG:?IMAGE_TAG required}
+    image: ghcr.io/${GITHUB_REPOSITORY:-wladimirkarpicki/ai-calorie-tracker}/backend:${IMAGE_TAG:?IMAGE_TAG required}
     restart: always
 
   worker:
-    image: ghcr.io/${GITHUB_REPOSITORY:-calsnap}/backend:${IMAGE_TAG:?IMAGE_TAG required}
+    image: ghcr.io/${GITHUB_REPOSITORY:-wladimirkarpicki/ai-calorie-tracker}/backend:${IMAGE_TAG:?IMAGE_TAG required}
     restart: always
 
   api:
-    image: ghcr.io/${GITHUB_REPOSITORY:-calsnap}/backend:${IMAGE_TAG:?IMAGE_TAG required}
+    image: ghcr.io/${GITHUB_REPOSITORY:-wladimirkarpicki/ai-calorie-tracker}/backend:${IMAGE_TAG:?IMAGE_TAG required}
     restart: always
 
   nginx:
