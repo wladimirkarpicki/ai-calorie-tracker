@@ -1,7 +1,7 @@
 # AI Calorie Tracker: a Telegram bot that counts calories from a photo
 
 > Status: MVP feature-complete (2026-11-06), post-MVP stabilisation in progress.
-> Last updated: 2027-01-01.
+> Last updated: 2027-01-02.
 
 ## Interface
 
@@ -26,6 +26,10 @@ A web dashboard with sample data. How to run it:
 A Telegram bot that estimates calories, protein, fat and carbs from a photo of
 a dish, adds up the day's intake, and gives statistics for a period along with
 recommendations.
+
+A packaged product can be logged by its barcode: send the bot a photo of the
+barcode, or type the digits under the bars. The bot looks the product up in
+Open Food Facts and offers a portion to save, without a model.
 
 ## Repository layout
 
