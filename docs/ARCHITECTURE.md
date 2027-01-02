@@ -2,7 +2,7 @@
 
 AI Calorie Tracker (package name `calsnap`) keeps a food diary and estimates
 calories and macros from a photo, a voice note, a text description or a
-barcode. This page describes the code on the `main` branch as of 2027-01-01.
+barcode. This page describes the code on the `main` branch as of 2027-01-02.
 
 ## Components
 
@@ -25,7 +25,7 @@ flowchart LR
 
 | Component | Code | What it does |
 | --- | --- | --- |
-| bot | `backend/src/calsnap/bot_main.py`, `bot/` | aiogram bot, long polling: commands, onboarding, text and barcode meals; puts photo and voice jobs on the queue |
+| bot | `backend/src/calsnap/bot_main.py`, `bot/` | aiogram bot, long polling: commands, onboarding, text meals, barcode meals (typed or from a photo); puts photo and voice jobs on the queue |
 | worker | `worker_main.py`, `worker.py`, `reminders_job.py` | arq worker: photo and voice recognition, meal reminders (every 15 minutes), cleanup of expired photo references (every 5 minutes) |
 | api | `api/main.py`, `api/bff.py` | FastAPI backend for the Mini App and the web dashboard |
 | miniapp | `miniapp/` | Telegram Mini App (Vite, React, TypeScript), static files served by nginx |
@@ -36,7 +36,8 @@ Python paths without a prefix are relative to `backend/src/calsnap/`.
 
 ## How a meal gets into the diary
 
-- **Photo in Telegram:** the bot queues a job, the worker downloads the photo,
+- **Photo in Telegram:** the bot first looks for a barcode (see below). If no
+  known product is found, it queues a job, the worker downloads the photo,
   resizes it to 1280 px, asks the model, validates the answer, saves the meal
   and edits the progress message.
 - **Photo from the Mini App or dashboard:** the API runs the same recognition
