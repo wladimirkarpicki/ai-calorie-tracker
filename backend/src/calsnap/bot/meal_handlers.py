@@ -3,7 +3,8 @@
 Текст ("вчера съел плов и салат") -> дигест через ту же цепочку
 vision (vision/text.py) -> превью-карточка -> "Готово" пишет в дневник.
 Штрихкод (цифры от упаковки) -> BarcodeLookup (OFF, затем perek.us)
--> КБЖУ на порцию -> кнопки записи порции.
+-> КБЖУ на порцию -> кнопки записи порции. Фото штрихкода разбирает
+хендлер фото (handlers.py), кнопки порции те же.
 
 Фабрика-паттерн (docs/14): превью до подтверждения, запись только
 после "Готово".
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from decimal import Decimal
 
 from aiogram import F, Router
@@ -25,8 +26,8 @@ from calsnap.bot import i18n
 # paywall-клавиатура живёт в handlers (единый вид обхода лимита),
 # handlers не импортирует meal_handlers, поэтому цикла нет.
 from calsnap.bot.handlers import paywall_keyboard
+from calsnap.bot.product_card import localized, portion_keyboard, product_card
 from calsnap.core.barcode import (
-    UNNAMED,
     BarcodeLookup,
     Product,
     product_kcal,
@@ -103,11 +104,11 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
         if product is None:
             await message.answer(i18n.t(lang, "barcode_not_found"))
             return
-        product = _localized(product, lang)
+        product = localized(product, lang)
         grams = suggested_grams(product)
-        text = _product_card(product, grams, lang)
-        keyboard = _portion_keyboard(product.barcode, product.serving_grams,
-                                     lang)
+        text = product_card(product, grams, lang)
+        keyboard = portion_keyboard(product.barcode, product.serving_grams,
+                                    lang)
         await message.answer(text, reply_markup=keyboard)
 
     @router.callback_query(F.data.startswith("bc:"))
@@ -121,7 +122,7 @@ def build_meal_router(settings, repo_factory, http_client) -> Router:
         if product is None:
             await call.answer(i18n.t(lang, "product_gone"), show_alert=True)
             return
-        product = _localized(product, lang)
+        product = localized(product, lang)
         async with repo_factory() as repo:
             await _save_product_meal(repo, call.from_user.id,
                                             product, grams)
@@ -243,39 +244,3 @@ async def _save_product_meal(repo, user_id: int, product: Product,
     ))
     await repo.session.flush()
     return meal.id
-
-
-def _localized(product: Product, lang: str) -> Product:
-    """Продукт без названия в базе называем на языке пользователя."""
-    if product.name != UNNAMED:
-        return product
-    return replace(product, name=i18n.t(lang, "product_unnamed"))
-
-
-def _product_card(product: Product, grams: float, lang: str) -> str:
-    macros = product_macros(product, grams)
-    return i18n.fmt(
-        lang, "product_card",
-        name=product.name,
-        brand=product.brand or "-",
-        kcal=product_kcal(product, grams),
-        grams=grams,
-        kcal_100g=product.kcal_100g,
-        protein=macros.protein_g,
-        fat=macros.fat_g,
-        carbs=macros.carbs_g,
-        source=product.source,
-    )
-
-
-def _portion_keyboard(barcode: str, serving_grams,
-                      lang: str) -> InlineKeyboardMarkup:
-    options = [100.0]
-    if serving_grams:
-        options.insert(0, float(serving_grams))
-    buttons = [
-        InlineKeyboardButton(text=i18n.fmt(lang, "save_grams", g=g),
-                             callback_data=f"bc:{barcode}:{g:.0f}")
-        for g in options
-    ]
-    return InlineKeyboardMarkup(inline_keyboard=[buttons])

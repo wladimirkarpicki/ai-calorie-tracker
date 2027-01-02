@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import io
 import logging
 
 from aiogram import F, Router
@@ -24,6 +26,9 @@ from aiogram.types import (
 from calsnap.bot import i18n
 from calsnap.bot.config import Settings
 from calsnap.bot.format import render_profile, render_stats
+from calsnap.bot.product_card import localized, portion_keyboard, product_card
+from calsnap.core.barcode import BarcodeLookup, suggested_grams
+from calsnap.core.barcode_image import decode_barcode
 from calsnap.core.digest import DigestError
 from calsnap.core.limits import is_exhausted
 
@@ -107,6 +112,18 @@ def privacy_text(settings: Settings, lang: str) -> str:
         providers=settings.privacy_providers or unknown,
         transborder=settings.privacy_transborder or unknown,
     )
+
+
+async def _barcode_from_photo(message: Message, file_id: str) -> str | None:
+    """Скачиваем снимок и ищем на нём штрихкод; сбой не мешает разбору еды."""
+    try:
+        file = await message.bot.get_file(file_id)
+        buffer = io.BytesIO()
+        await message.bot.download_file(file.file_path, buffer)
+    except Exception as exc:
+        logger.warning("photo download for barcode failed: %s", exc)
+        return None
+    return await asyncio.to_thread(decode_barcode, buffer.getvalue())
 
 
 def build_router(settings: Settings, queue, repo_factory) -> Router:
@@ -231,6 +248,20 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
             return
         photo = message.photo[-1]
         await message.bot.send_chat_action(message.chat.id, ChatAction.UPLOAD_PHOTO)
+        extra = {}
+        code = await _barcode_from_photo(message, photo.file_id)
+        if code:
+            product = await asyncio.to_thread(BarcodeLookup().lookup, code)
+            if product:
+                product = localized(product, lang)
+                await message.answer(
+                    product_card(product, suggested_grams(product), lang),
+                    reply_markup=portion_keyboard(
+                        product.barcode, product.serving_grams, lang))
+                return
+            # Кода нет в базе: это может быть фото еды, где штрихкод попал
+            # в кадр, поэтому снимок всё равно уходит на обычный разбор.
+            extra["barcode"] = code
         progress_msg = await message.answer(i18n.t(lang, "photo_progress"))
         await queue.enqueue_job(
             "analyze_photo",
@@ -239,6 +270,7 @@ def build_router(settings: Settings, queue, repo_factory) -> Router:
             message_id=progress_msg.message_id,
             file_id=photo.file_id,
             lang=lang,
+            **extra,
         )
 
     @router.message(F.voice)
