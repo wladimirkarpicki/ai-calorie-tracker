@@ -32,7 +32,8 @@ class StubBot(Bot):
         super().__init__(token="123456:AAHfakeTokenForTests")
         self.calls: list[TelegramMethod] = []
 
-    async def __call__(self, method: TelegramMethod, timeout=None):
+    async def __call__(self, method: TelegramMethod, timeout=None,
+                       **kwargs):
         self.calls.append(method)
         method_name = type(method).__name__
         if method_name == "SendInvoice":
