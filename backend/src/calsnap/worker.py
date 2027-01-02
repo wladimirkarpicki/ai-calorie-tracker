@@ -164,7 +164,8 @@ async def _analyze_with_fallback(image_bytes: bytes, system_prompt: str,
 
 
 async def analyze_photo(ctx, user_id: int, chat_id: int, message_id: int,
-                        file_id: str, lang: str) -> dict:
+                        file_id: str, lang: str,
+                        barcode: str | None = None) -> dict:
     settings = ctx["settings"]
     bot: Bot = ctx["bot"]
     system_prompt = load_system_prompt(lang)
@@ -197,6 +198,9 @@ async def analyze_photo(ctx, user_id: int, chat_id: int, message_id: int,
     except DigestError as exc:
         logger.warning("digest failed for user %s: %s", user_id, exc)
         key = "photo_not_food" if exc.code == "not_food" else "photo_blurry"
+        if barcode:
+            # Еды на снимке нет, а штрихкод прочитан, но не найден в базе.
+            key = "barcode_not_found"
         await bot.edit_message_text(chat_id=chat_id,
                                     message_id=message_id,
                                     text=lang_text(lang, key))

@@ -32,7 +32,8 @@ class StubBot(Bot):
         super().__init__(token="123456:AAHfakeTokenForTests")
         self.calls: list[TelegramMethod] = []
 
-    async def __call__(self, method: TelegramMethod, timeout=None):
+    async def __call__(self, method: TelegramMethod, timeout=None,
+                       **kwargs):
         self.calls.append(method)
         method_name = type(method).__name__
         if method_name == "SendInvoice":
@@ -344,3 +345,71 @@ def _document_payload(method) -> bytes:
         if isinstance(data, (bytes, bytearray)):
             return bytes(data)
     raise AssertionError(f"no payload in {type(document).__name__}")
+
+
+def _barcode_stubs(monkeypatch, found: bool) -> None:
+    """Снимок "читается" как штрихкод; база отвечает без сети."""
+    from calsnap.bot import handlers
+    from calsnap.core.barcode import BarcodeLookup
+
+    payload = {"product": {"product_name": "Молоко", "brands": "Тест",
+                           "nutriments": {"energy-kcal_100g": 60}}}
+    monkeypatch.setattr(handlers, "decode_barcode",
+                        lambda data: "4600682000426")
+    monkeypatch.setattr(handlers, "BarcodeLookup", lambda: BarcodeLookup(
+        http_get=lambda url, headers: payload if found else {"product": {}}))
+
+
+@pytest.mark.asyncio
+async def test_barcode_photo_shows_product(stack, monkeypatch):
+    dp, queue, _ = stack
+    _barcode_stubs(monkeypatch, found=True)
+    bot = StubBot()
+    await dp.feed_update(bot, Update(update_id=10, message=make_message(
+        photo=photo_sizes())))
+    assert queue.jobs == []
+    offered = [c for c in bot.calls
+               if type(c).__name__ == "SendMessage"
+               and getattr(c.reply_markup, "inline_keyboard", None)]
+    assert "Молоко" in offered[-1].text
+    button = offered[-1].reply_markup.inline_keyboard[0][0]
+    assert button.callback_data == "bc:4600682000426:100"
+
+
+@pytest.mark.asyncio
+async def test_unknown_barcode_photo_goes_to_model(stack, monkeypatch):
+    dp, queue, _ = stack
+    _barcode_stubs(monkeypatch, found=False)
+    bot = StubBot()
+    await dp.feed_update(bot, Update(update_id=11, message=make_message(
+        photo=photo_sizes())))
+    assert queue.jobs[0]["name"] == "analyze_photo"
+    assert queue.jobs[0]["barcode"] == "4600682000426"
+
+
+@pytest.mark.asyncio
+async def test_unknown_barcode_without_food_says_not_found(monkeypatch):
+    import io
+
+    from PIL import Image
+
+    from calsnap import worker
+    from calsnap.bot import i18n
+    from calsnap.core.digest import DigestError
+
+    class PhotoBot(StubBot):
+        async def download_file(self, file_path, destination=None, **kwargs):
+            buffer = io.BytesIO()
+            Image.new("RGB", (64, 64)).save(buffer, format="JPEG")
+            destination.write(buffer.getvalue())
+
+    async def not_food(**kwargs):
+        raise DigestError("not_food", "no food")
+
+    monkeypatch.setattr(worker, "_analyze_with_fallback", not_food)
+    bot = PhotoBot()
+    ctx = {"bot": bot, "settings": None, "http_client": None}
+    await worker.analyze_photo(ctx, user_id=USER_ID, chat_id=USER_ID,
+                               message_id=1, file_id="large", lang="ru",
+                               barcode="4600682000426")
+    assert i18n.t("ru", "barcode_not_found") in bot.last_texts()

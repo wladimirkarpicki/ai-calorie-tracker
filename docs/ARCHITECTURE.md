@@ -44,7 +44,9 @@ Python paths without a prefix are relative to `backend/src/calsnap/`.
 - **Voice:** the worker transcribes it locally (GigaAM for Russian,
   faster-whisper otherwise or as a fallback), then parses the text as below.
 - **Text:** sent to the model together with the expected JSON schema.
-- **Barcode:** looked up in Open Food Facts; no model involved.
+- **Barcode:** typed as digits, or read from a photo in the bot with zxing-cpp,
+  then looked up in Open Food Facts; no model involved. A photo without a
+  barcode, or with one that is not in the database, goes to the model as usual.
 
 A model answer is accepted only if it passes `core/digest.py`, which checks the
 "digest" structure: dish, items with grams and macros, confidence.
